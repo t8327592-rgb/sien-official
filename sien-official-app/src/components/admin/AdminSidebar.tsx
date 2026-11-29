@@ -51,14 +51,14 @@ export function AdminSidebar({ pendingOrdersCount }: { pendingOrdersCount: numbe
               key={href}
               href={href}
               aria-current={active ? (pathname === href ? "page" : "true") : undefined}
-              className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors min-[360px]:text-xs md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-sm ${active ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100"}`}
+              className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors min-[360px]:text-xs md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-sm ${active ? "bg-orange-50 text-orange-800 ring-1 ring-orange-200 ring-inset" : "text-stone-700 hover:bg-stone-100"}`}
             >
-              <Icon aria-hidden="true" className={`size-4 shrink-0 ${active ? "text-orange-300" : "text-stone-500"}`} />
+              <Icon aria-hidden="true" className={`size-4 shrink-0 ${active ? "text-orange-800" : "text-stone-500"}`} />
               <span>{label}</span>
               {href === "/admin/orders" && pendingOrdersCount > 0 && (
                 <>
                   <span className="sr-only">未対応 {pendingOrdersCount}件</span>
-                  <span aria-hidden="true" className={`absolute top-1 right-1 size-1.5 rounded-full md:static md:ml-auto md:h-auto md:w-auto md:px-2 md:text-xs md:tabular-nums ${active ? "bg-orange-300 md:bg-orange-300 md:text-stone-950" : "bg-orange-600 md:bg-orange-100 md:text-orange-900"}`}>
+                  <span aria-hidden="true" className="absolute top-1 right-1 size-1.5 rounded-full bg-orange-600 md:static md:ml-auto md:h-auto md:w-auto md:bg-orange-100 md:px-2 md:text-xs md:text-orange-900 md:tabular-nums">
                     <span className="hidden md:inline">{pendingOrdersCount}</span>
                   </span>
                 </>

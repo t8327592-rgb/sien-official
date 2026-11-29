@@ -5,7 +5,7 @@ import { ORDER_STATUS_LABELS as STATUS_LABELS, ORDER_STATUS_COLORS as STATUS_COL
 import type { OrderSale } from "@/lib/admin-order-sales";
 import { OrderSaleNote } from "@/components/admin/OrderSaleNote";
 
-import { useState, useRef } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { parseAdminMoney, patchAdminOrder, syncAdminDeadline } from "@/lib/admin-order-client";
 import { Copy, Edit2 } from "lucide-react";
@@ -13,10 +13,20 @@ import { toast } from "react-hot-toast";
 
 type Order = OrderRecord;
 type TextField = { [K in keyof Order]: Order[K] extends string | null ? K : never }[keyof Order]; // 簡易的な型定義
+const editableLabels: Partial<Record<keyof Order, string>> = {
+  status: "ステータス",
+  deadline: "納期",
+  price: "見積もり",
+  paymentMethod: "お支払い方法",
+  basePrice: "基本料金",
+  optionPrice: "オプション料金",
+  discordId: "Discord ID",
+};
 
-export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order; sale?: OrderSale }) {
+export function OrderDetailEditor({ initialOrder, sale, children }: { initialOrder: Order; sale?: OrderSale; children?: ReactNode }) {
   const router = useRouter();
-  const [order, setOrder] = useState<Order>(initialOrder);
+  const [savedOrder, setSavedOrder] = useState<Order | null>(null);
+  const order = savedOrder && new Date(savedOrder.updatedAt).getTime() >= new Date(initialOrder.updatedAt).getTime() ? savedOrder : initialOrder;
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<string>("");
   const savingRef = useRef(false);
@@ -62,7 +72,7 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
     setIsSaving(true);
     try {
       const value = ["price", "basePrice", "optionPrice"].includes(field) ? parseAdminMoney(editValue) : editValue.trim() || null;
-      setOrder(await patchAdminOrder(order.id, { [field]: value }));
+      setSavedOrder(await patchAdminOrder(order.id, { [field]: value }));
       router.refresh();
       setEditingField(null);
       toast.success("保存しました");
@@ -84,7 +94,7 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
     savingRef.current = true;
     setIsSaving(true);
     try {
-      setOrder(await patchAdminOrder(order.id, bulkEditData));
+      setSavedOrder(await patchAdminOrder(order.id, bulkEditData));
       router.refresh();
       toast.success("保存しました");
       setIsEditMode(false);
@@ -102,11 +112,12 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
   };
 
   const renderEditable = (field: keyof Order, displayValue: React.ReactNode, type: 'text' | 'number' | 'textarea' | 'select' | 'date' = 'text', options?: {value: string, label: string}[], placeholder: string = "未設定") => {
+    const label = editableLabels[field] || field;
     if (editingField === field) {
       return (
-        <div className="flex gap-2 items-start w-full">
+        <div className="flex w-full flex-wrap items-start gap-2">
           {type === 'textarea' ? (
-            <textarea aria-label={String(field)} id={`quick-${field}`}
+            <textarea aria-label={label} id={`quick-${field}`}
               autoFocus disabled={isSaving}
               value={editValue}
               onChange={e => setEditValue(e.target.value)}
@@ -114,19 +125,19 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
               placeholder={placeholder}
             />
           ) : type === 'select' ? (
-            <select aria-label={String(field)} id={`quick-${field}`}
+            <select aria-label={label} id={`quick-${field}`}
               autoFocus disabled={isSaving}
               value={editValue}
               onChange={e => {
                 setEditValue(e.target.value);
               }}
-              className="w-full border border-slate-300 rounded p-1.5 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+              className="min-h-9 min-w-0 flex-1 basis-28 rounded border border-slate-300 p-1.5 text-sm outline-none focus:ring-2 focus:ring-orange-500"
             >
               {field !== "status" && <option value="">未設定</option>}
               {options?.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
           ) : (
-            <input aria-label={String(field)} id={`quick-${field}`}
+            <input aria-label={label} id={`quick-${field}`}
               type={type}
               autoFocus disabled={isSaving}
               value={editValue}
@@ -142,27 +153,24 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
                 }
               }}
               placeholder={placeholder}
-              className={`w-full border border-slate-300 rounded px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-orange-500 ${type === 'date' ? 'min-h-[30px]' : ''}`}
+              className="min-h-9 min-w-0 flex-1 basis-28 rounded border border-slate-300 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-orange-500"
             />
           )}
-          <div className="flex flex-col gap-1 shrink-0">
-            <button disabled={isSaving} onClick={saveEdit} className="bg-slate-800 text-white text-[10px] font-bold px-2 py-1 rounded hover:bg-slate-700 shadow-sm">{isSaving ? "保存中…" : "保存"}</button>
-            <button disabled={isSaving} onClick={() => setEditingField(null)} className="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-1 rounded hover:bg-slate-200">取消</button>
+          <div className="flex shrink-0 gap-1">
+            <button type="button" disabled={isSaving} onClick={saveEdit} className="min-h-9 rounded bg-orange-700 px-2 text-xs font-bold text-white hover:bg-orange-800">{isSaving ? "保存中…" : "保存"}</button>
+            <button type="button" disabled={isSaving} onClick={() => setEditingField(null)} className="min-h-9 rounded bg-stone-100 px-2 text-xs font-bold text-stone-700 hover:bg-stone-200">取消</button>
           </div>
         </div>
       );
     }
 
     return (
-      <div
-        role="button" tabIndex={0} aria-label={`${({status: "ステータス", paymentMethod: "お支払い方法", deadline: "希望納期", price: "合計金額", basePrice: "基本料金", optionPrice: "オプション料金"} as Partial<Record<keyof Order, string>>)[field] || field}：${order[field] ?? "未設定"}を編集`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startEditing(field, order[field]); } }} onClick={() => startEditing(field, order[field])}
-        className="group relative cursor-pointer min-h-[24px] rounded px-1 -mx-1 hover:bg-slate-100 transition-colors flex items-center justify-between"
+      <button type="button" disabled={isSaving} aria-label={`${label}を編集`} aria-describedby={`quick-value-${field}`} onClick={() => startEditing(field, order[field])}
+        className="group flex min-h-9 w-full items-center justify-between gap-2 rounded-md pr-1 text-left transition-colors hover:bg-orange-50 disabled:cursor-not-allowed"
       >
-        <div className="flex-1 w-full">{displayValue}</div>
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity pl-2 shrink-0">
-          <Edit2 className="w-3 h-3 text-slate-400" />
-        </div>
-      </div>
+        <span id={`quick-value-${field}`} className="min-w-0 flex-1 wrap-anywhere">{displayValue}</span>
+        <Edit2 aria-hidden="true" className="size-3.5 shrink-0 text-stone-500 group-hover:text-orange-800" />
+      </button>
     );
   };
 
@@ -212,8 +220,40 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
 
   return (
     <div className="space-y-6">
+      <section aria-labelledby="order-overview-heading" className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
+        <header className="px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="order-overview-heading" className="min-w-0 text-xl font-bold wrap-anywhere text-stone-900 sm:text-2xl">{order.songTitle || "曲名未設定"}</h2>
+            {order.trackCount > 1 && <span className="text-sm font-semibold text-orange-800">全{order.trackCount}曲</span>}
+          </div>
+          <p className="mt-1 text-sm font-medium wrap-anywhere text-stone-600">{order.companyName || order.clientName || "依頼者名未設定"}</p>
+        </header>
+        <div role="group" aria-label="ステータス・納期・見積もり" className="grid divide-y divide-stone-100 border-t border-stone-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="min-w-0 px-4 py-2.5 sm:py-3">
+            <p className="text-sm font-medium text-stone-600">ステータス</p>
+            {renderEditable('status',
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold ${STATUS_COLORS[normalizeOrderStatus(order.status)] || "bg-slate-100 text-slate-700"}`}>
+                {STATUS_LABELS[order.status] || order.status}
+              </span>,
+              'select',
+              ORDER_STATUS_OPTIONS.map(({ value, label }) => ({ value, label }))
+            )}
+          </div>
+          <div className="min-w-0 px-4 py-2.5 sm:py-3">
+            <p className="text-sm font-medium text-stone-600">納期</p>
+            {renderEditable('deadline', <span className="font-semibold text-stone-900">{order.deadline || <span className="font-medium text-stone-600">納期未定</span>}</span>, 'date')}
+          </div>
+          <div className="min-w-0 px-4 py-2.5 sm:py-3">
+            <p className="text-sm font-medium text-stone-600">見積もり</p>
+            {renderEditable('price', <span className="font-semibold text-stone-900">{order.price !== null ? `¥${order.price.toLocaleString("ja-JP")}` : <span className="font-medium text-stone-600">未見積もり</span>}</span>, 'number')}
+            <OrderSaleNote sale={sale} price={order.price} />
+          </div>
+        </div>
+      </section>
 
-      {/* 画面トップ：モード切替ボタン */}
+      {children}
+
+      {/* 詳細情報の編集モード */}
       <div className="flex justify-end gap-2">
         {isEditMode ? (
           <>
@@ -297,25 +337,11 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
           </div>
         </div>
 
-        {/* 右：クイック管理 */}
-        <div className="bg-white border rounded-2xl shadow-sm overflow-hidden flex flex-col h-full border-orange-100">
-          <div className="bg-orange-50/30 px-5 py-3 border-b border-orange-100 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-              ⚡ クイック管理
-            </h2>
-            <span className="text-[10px] font-bold text-orange-600 bg-orange-100 px-2 py-0.5 rounded">クリックで編集</span>
+        <div className="bg-white border rounded-2xl shadow-sm overflow-hidden flex flex-col h-full">
+          <div className="bg-slate-50/50 px-5 py-3 border-b">
+            <h2 className="text-sm font-bold text-slate-700">お支払い・料金内訳</h2>
           </div>
-          <div className="p-5 grid grid-cols-2 gap-4 flex-1">
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">ステータス</p>
-              {renderEditable('status',
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_COLORS[order.status] || "bg-slate-100 text-slate-700"}`}>
-                  {STATUS_LABELS[order.status] || order.status}
-                </span>,
-                'select',
-                ORDER_STATUS_OPTIONS.map(({ value, label }) => ({ value, label }))
-              )}
-            </div>
+          <div className="grid grid-cols-2 gap-4 p-5">
             <div>
               <p className="text-[11px] font-bold text-slate-400 mb-1">お支払い方法</p>
               {renderEditable('paymentMethod',
@@ -325,15 +351,6 @@ export function OrderDetailEditor({ initialOrder, sale }: { initialOrder: Order;
                   ? [...ADMIN_PAYMENT_OPTIONS, { value: order.paymentMethod, label: `${order.paymentMethod}（現在の値）` }]
                   : ADMIN_PAYMENT_OPTIONS
               )}
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">希望納期</p>
-              {renderEditable('deadline', <span className="font-bold text-slate-800">{order.deadline || <span className="text-slate-400 font-normal">未設定</span>}</span>, 'date')}
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">見積もり (円)</p>
-              {renderEditable('price', <span className="font-bold text-slate-800">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal">未設定</span>}</span>, 'number')}
-              <OrderSaleNote sale={sale} price={order.price} />
             </div>
             <div>
               <p className="text-[11px] font-bold text-slate-400 mb-1">基本料金 (内訳用)</p>
