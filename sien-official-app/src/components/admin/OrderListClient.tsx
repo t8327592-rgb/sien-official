@@ -3,8 +3,6 @@ import Link from "next/link";
 import { type OrderFilters, parseOrderFilters, orderFilterUrl, matchesOrderDue, matchesOrderStatus, compareOrderDeadlines, todayInJapan } from "@/lib/admin-order-filters";
 import { ORDER_STATUS_LABELS as STATUS_LABELS, ORDER_STATUS_OPTIONS as STATUS_OPTIONS } from "@/lib/order-status";
 import type { OrderRecord } from "@/lib/admin-types";
-import type { OrderSale } from "@/lib/admin-order-sales";
-import { OrderSaleNote } from "@/components/admin/OrderSaleNote";
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -16,7 +14,7 @@ import { sameEstimateClient } from "@/lib/estimates";
 // orderの型定義（簡易版）
 type Order = OrderRecord;
 
-export function OrderListClient({ initialOrders, trackTitles = {}, sales = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide" }: { initialOrders: Order[], trackTitles?: Record<string, string[]>, sales?: Partial<Record<string, OrderSale>>, archived?: boolean, initialFilters?: OrderFilters, today?: string, customer?: string, tests?: string }) {
+export function OrderListClient({ initialOrders, trackTitles = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide" }: { initialOrders: Order[], trackTitles?: Record<string, string[]>, archived?: boolean, initialFilters?: OrderFilters, today?: string, customer?: string, tests?: string }) {
   const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>(initialOrders);
@@ -242,15 +240,18 @@ export function OrderListClient({ initialOrders, trackTitles = {}, sales = {}, a
         <Link href="/admin/orders" aria-current={!archived ? "page" : undefined} className={!archived ? "font-bold text-orange-700 underline" : "underline"}>通常の依頼</Link>
         <Link href="/admin/orders?archive=1" aria-current={archived ? "page" : undefined} className={archived ? "font-bold text-orange-700 underline" : "underline"}>アーカイブ一覧</Link>
       </nav>
-      <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
-        <div className="flex flex-wrap items-center gap-3"><span className="text-sm font-bold">見積書用に{selectedOrders.length}件選択中</span>
-          <button className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={!selectedOrders.length} onClick={() => router.push(`/admin/estimates/new?${new URLSearchParams({ orders: selectedOrders.map(order => order.id).join(",") })}`)}>まとめて見積書を作成</button>
-          <button className="rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-50" disabled={!selectedOrders.length} onClick={() => setSelectedIds([])}>選択を解除</button>
-          {selectedOrders.length > 0 && <button className="rounded-lg border bg-white px-3 py-2 text-sm" onClick={() => setSelectedIds([...new Set([...selectedOrders, ...displayOrders.filter(order => sameEstimateClient([selectedOrders[0], order]))].map(order => order.id))].slice(0, 100))}>表示中の同じクライアントを選択</button>}
+      {selectedOrders.length > 0 && (
+        <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-bold">見積書用に{selectedOrders.length}件選択中</span>
+            <button className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white" onClick={() => router.push(`/admin/estimates/new?${new URLSearchParams({ orders: selectedOrders.map(order => order.id).join(",") })}`)}>まとめて見積書を作成</button>
+            <button className="rounded-lg border bg-white px-3 py-2 text-sm" onClick={() => setSelectedIds([])}>選択を解除</button>
+            <button className="rounded-lg border bg-white px-3 py-2 text-sm" onClick={() => setSelectedIds([...new Set([...selectedOrders, ...displayOrders.filter(order => sameEstimateClient([selectedOrders[0], order]))].map(order => order.id))].slice(0, 100))}>表示中の同じクライアントを選択</button>
+          </div>
+          <p className="text-xs text-slate-600">各依頼のチェック欄で選択できます。同じクライアントの依頼だけをまとめます。</p>
+          <p className="break-words text-xs">{selectedOrders[0].clientName}：{selectedOrders.map(order => order.songTitle || "楽曲名未設定").join(" / ")}</p>
         </div>
-        <p className="text-xs text-slate-600">各依頼のチェック欄で選択できます。同じクライアントの依頼だけをまとめます。</p>
-        {selectedOrders.length > 0 && <p className="break-words text-xs">{selectedOrders[0].clientName}：{selectedOrders.map(order => order.songTitle || "楽曲名未設定").join(" / ")}</p>}
-      </div>
+      )}
       {archived && <p className="text-sm text-slate-600">アーカイブ済みの依頼です。「復元」で通常の一覧へ戻せます。売上集計からは除外されません。</p>}
       {lastArchived && <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3 text-sm"><span>依頼をアーカイブしました。</span><button disabled={isSaving} onClick={() => void undoArchive()} className="underline font-bold text-orange-700 p-2">アーカイブを取り消す</button></div>}
       {/* 上部フィルター (サービス種別 ＋ 検索 ＋ ソート) */}
@@ -503,10 +504,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, sales = {}, a
                           className="border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-right font-bold w-24"
                          />{editActions()}</>
                       ) : (
-                        <>
-                          <span className="text-slate-900 font-bold text-sm underline decoration-slate-300 decoration-dashed underline-offset-4">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal">未見積もり</span>}</span>
-                          <OrderSaleNote sale={sales[order.id]} price={order.price} />
-                        </>
+                        <span className="text-slate-900 font-bold text-sm underline decoration-slate-300 decoration-dashed underline-offset-4">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal">未見積もり</span>}</span>
                       )}
                     </div>
                   </div>
@@ -660,10 +658,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, sales = {}, a
                           className="border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 w-24 text-right"
                          />{editActions()}</>
                       ) : (
-                        <>
-                          <span className="hover:bg-slate-100 p-1 rounded transition-colors -mr-1 border border-transparent hover:border-slate-200 border-dashed">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal text-xs">未見積もり</span>}</span>
-                          <OrderSaleNote sale={sales[order.id]} price={order.price} />
-                        </>
+                        <span className="hover:bg-slate-100 p-1 rounded transition-colors -mr-1 border border-transparent hover:border-slate-200 border-dashed">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal text-xs">未見積もり</span>}</span>
                       )}
                     </td>
                     {(archived || activeTab === "CANCELED") && (

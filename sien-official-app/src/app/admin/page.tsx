@@ -66,7 +66,7 @@ export default async function AdminDashboard() {
   ].sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 5);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-8 sm:space-y-6">
+    <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-stone-200 pb-4 sm:pb-5">
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-stone-900 sm:text-4xl">ホーム</h1>
         <time dateTime={today} className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-stone-700">
