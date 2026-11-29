@@ -14,6 +14,26 @@ import { sameEstimateClient } from "@/lib/estimates";
 // orderの型定義（簡易版）
 type Order = OrderRecord;
 
+function OrderIdentity({ order }: { order: Order }) {
+  const requester = order.companyName || order.clientName;
+
+  return (
+    <div className="min-w-0">
+      <Link href={`/admin/orders/${order.id}`} onClick={event => event.stopPropagation()} className="group/identity block rounded-sm">
+        <span className="flex min-w-0 items-baseline gap-2 text-base font-bold text-slate-900 group-hover/identity:text-orange-800 xl:text-sm">
+          <span className="truncate underline decoration-slate-300 underline-offset-4" title={order.songTitle || undefined}>{order.songTitle || "曲名未設定"}</span>
+          {order.trackCount > 1 && <span className="shrink-0 text-xs font-semibold text-orange-800">全{order.trackCount}曲</span>}
+        </span>
+        <span className="mt-0.5 flex min-w-0 items-baseline gap-2 text-xs">
+          <span className="truncate font-medium text-slate-700" title={requester}>{requester}</span>
+          <span className="shrink-0 text-slate-500">{order.customerType === "BUSINESS" ? "法人" : "個人"}{order.isTest && " · テスト"}</span>
+        </span>
+      </Link>
+      {order.clientEmail && <p className="mt-0.5 text-xs text-slate-500 wrap-anywhere xl:truncate" title={order.clientEmail}>{order.clientEmail}</p>}
+    </div>
+  );
+}
+
 export function OrderListClient({ initialOrders, trackTitles = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide" }: { initialOrders: Order[], trackTitles?: Record<string, string[]>, archived?: boolean, initialFilters?: OrderFilters, today?: string, customer?: string, tests?: string }) {
   const router = useRouter();
 
@@ -440,11 +460,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
                 </div>
 
                 <div className="mb-2">
-                  <div className="font-bold text-slate-900 line-clamp-1 mb-0.5 text-base">{order.songTitle || <span className="text-slate-400 font-normal">曲名未設定</span>}{order.trackCount > 1 && <span className="ml-2 text-sm text-orange-800">全{order.trackCount}曲</span>}</div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-700 text-sm wrap-anywhere"><Link href={`/admin/orders/${order.id}`} className="underline underline-offset-4">{order.companyName || order.clientName}</Link><span className="ml-2 text-xs text-slate-500">{order.customerType === "BUSINESS" ? "法人" : "個人"}{order.isTest && " · テスト"}</span></span>
-                  </div>
-                  {order.clientEmail && <p className="mt-0.5 text-xs text-slate-500 wrap-anywhere">{order.clientEmail}</p>}
+                  <OrderIdentity order={order} />
                 </div>
 
                 <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-slate-100">
@@ -535,9 +551,8 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
                 <th className="w-28 py-3 px-4 pl-5">ステータス</th>
                 <th className="w-24 py-3 px-4">ご依頼日</th>
                 <th className="w-28 py-3 px-4">顧客種別</th>
-                <th className="py-3 px-4">曲名</th>
-                <th className="py-3 px-4">クライアント名</th>
-                <th className="py-3 px-4">プラン名</th>
+                <th className="py-3 px-4">曲名・依頼者</th>
+                <th className="w-[16%] py-3 px-4">プラン名</th>
                 <th className="w-40 py-3 px-4">納期</th>
                 <th className="w-36 py-3 px-4 text-right">見積もり</th>
                 {(archived || activeTab === "CANCELED") && <th className="w-11 py-3"></th>}
@@ -546,7 +561,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
             <tbody className="divide-y divide-slate-100">
               {displayOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={(archived || activeTab === "CANCELED") ? 10 : 9} className="p-8 text-center text-sm text-slate-500">
+                  <td colSpan={(archived || activeTab === "CANCELED") ? 9 : 8} className="p-8 text-center text-sm text-slate-500">
                     該当する依頼データはありません。
                   </td>
                 </tr>
@@ -612,13 +627,8 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
                         )}
                       </button>
                     </td>
-                    <td className="py-3 px-4 font-medium text-slate-800 truncate" title={order.songTitle ?? undefined}>
-                      <Link href={`/admin/orders/${order.id}`} className="underline underline-offset-4">{order.songTitle || "未設定"}{order.trackCount > 1 && `（全${order.trackCount}曲）`}</Link>
-                    </td>
                     <td className="py-3 px-4">
-                      <Link href={`/admin/orders/${order.id}`} title={order.companyName || order.clientName} className="block truncate font-bold text-slate-900 underline underline-offset-4">{order.companyName || order.clientName}</Link>
-                      <div className="text-xs text-slate-500">{order.customerType === "BUSINESS" ? "法人" : "個人"}{order.isTest && " · テスト"}</div>
-                      <div className="mt-0.5 truncate text-[10px] text-slate-400" title={order.clientEmail ?? undefined}>{order.clientEmail}</div>
+                      <OrderIdentity order={order} />
                     </td>
                     <td className="py-3 px-4 text-slate-600 text-xs font-medium wrap-anywhere">
                       {order.planId || (order.serviceType === "MIX" ? "MIX・マスタリング" : order.serviceType === "ORIGINAL" ? "オリジナル楽曲制作" : order.serviceType === "GUIDE" ? "ボーカルガイド" : "法人のお問い合わせ")}
