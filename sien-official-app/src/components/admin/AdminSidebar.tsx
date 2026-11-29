@@ -37,10 +37,10 @@ export function AdminSidebar({ pendingOrdersCount }: { pendingOrdersCount: numbe
   const pathname = usePathname();
 
   return (
-    <aside className="relative z-10 grid shrink-0 grid-cols-[1fr_auto] items-center border-b border-slate-200 bg-white md:flex md:w-52 md:flex-col md:items-stretch md:border-r md:border-b-0">
-      <Link href="/admin" className="flex min-h-12 min-w-0 items-center gap-2.5 px-4 md:min-h-16 md:border-b md:border-slate-100" aria-label="SIEN 管理画面のホーム">
+    <aside className="relative z-10 grid shrink-0 grid-cols-[1fr_auto] items-center border-b border-stone-200 bg-white md:flex md:w-52 md:flex-col md:items-stretch md:border-r md:border-b-0">
+      <Link href="/admin" className="flex min-h-12 min-w-0 items-center gap-2.5 px-4 md:min-h-[4.5rem] md:border-b md:border-stone-100" aria-label="SIEN 管理画面のホーム">
         <Image width={851} height={200} src="/logo.png" alt="" className="h-6 w-auto shrink-0 object-contain" />
-        <span className="truncate text-xs font-semibold text-slate-600">管理画面</span>
+        <span className="truncate border-l border-stone-200 pl-2.5 text-xs font-medium text-stone-600">管理画面</span>
       </Link>
 
       <nav className="order-last col-span-2 grid grid-cols-5 gap-0.5 px-2 pb-2 md:order-0 md:flex md:flex-col md:gap-1 md:px-3 md:py-4" aria-label="管理メニュー">
@@ -51,14 +51,14 @@ export function AdminSidebar({ pendingOrdersCount }: { pendingOrdersCount: numbe
               key={href}
               href={href}
               aria-current={active ? (pathname === href ? "page" : "true") : undefined}
-              className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors min-[360px]:text-xs md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm ${active ? "bg-orange-50 text-orange-800" : "text-slate-700 hover:bg-slate-100"}`}
+              className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors min-[360px]:text-xs md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-sm ${active ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100"}`}
             >
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <Icon aria-hidden="true" className={`size-4 shrink-0 ${active ? "text-orange-300" : "text-stone-500"}`} />
               <span>{label}</span>
               {href === "/admin/orders" && pendingOrdersCount > 0 && (
                 <>
                   <span className="sr-only">未対応 {pendingOrdersCount}件</span>
-                  <span aria-hidden="true" className="absolute top-1 right-1 size-1.5 rounded-full bg-orange-600 md:static md:ml-auto md:h-auto md:w-auto md:bg-orange-100 md:px-2 md:text-xs md:text-orange-900">
+                  <span aria-hidden="true" className={`absolute top-1 right-1 size-1.5 rounded-full md:static md:ml-auto md:h-auto md:w-auto md:px-2 md:text-xs md:tabular-nums ${active ? "bg-orange-300 md:bg-orange-300 md:text-stone-950" : "bg-orange-600 md:bg-orange-100 md:text-orange-900"}`}>
                     <span className="hidden md:inline">{pendingOrdersCount}</span>
                   </span>
                 </>
@@ -68,12 +68,12 @@ export function AdminSidebar({ pendingOrdersCount }: { pendingOrdersCount: numbe
         })}
       </nav>
 
-      <div className="flex items-center gap-1 pr-2 md:mt-auto md:flex-col md:items-stretch md:border-t md:border-slate-100 md:p-3">
-        <Link href="/" target="_blank" rel="noopener noreferrer" aria-label="公開ページを新しいタブで表示" className="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-lg text-sm text-slate-600 hover:bg-slate-100 md:justify-start md:px-3">
+      <div className="flex items-center gap-1 pr-2 md:mt-auto md:flex-col md:items-stretch md:border-t md:border-stone-100 md:p-3">
+        <Link href="/" target="_blank" rel="noopener noreferrer" aria-label="公開ページを新しいタブで表示" className="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-lg text-sm text-stone-600 hover:bg-stone-100 md:justify-start md:px-3">
           <ExternalLink aria-hidden="true" className="size-4" />
           <span className="hidden md:inline">公開ページ</span>
         </Link>
-        <button type="button" aria-label="ログアウト" onClick={() => void signOut({ callbackUrl: "/login" })} className="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-lg text-sm text-slate-600 hover:bg-slate-100 md:justify-start md:px-3">
+        <button type="button" aria-label="ログアウト" onClick={() => void signOut({ callbackUrl: "/login" })} className="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-lg text-sm text-stone-600 hover:bg-stone-100 md:justify-start md:px-3">
           <LogOut aria-hidden="true" className="size-4" />
           <span className="hidden md:inline">ログアウト</span>
         </button>
@@ -88,11 +88,11 @@ export function AdminSectionNav() {
   if (!section?.links) return null;
 
   return (
-    <nav aria-label={`${section.label}メニュー`} className="mb-5 flex flex-wrap gap-x-4 border-b border-slate-200 sm:gap-x-6">
+    <nav aria-label={`${section.label}メニュー`} className="mb-5 flex flex-wrap gap-x-4 border-b border-stone-200 sm:gap-x-6">
       {section.links.map(({ href, label }) => {
         const active = matchesPath(pathname, href) || (href === "/admin/orders" && matchesPath(pathname, "/admin/business"));
         return (
-          <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "true") : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-semibold ${active ? "border-orange-600 text-orange-800" : "border-transparent text-slate-600 hover:text-slate-950"}`}>
+          <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "true") : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-semibold ${active ? "border-orange-600 text-orange-800" : "border-transparent text-stone-600 hover:text-stone-950"}`}>
             {label}
           </Link>
         );

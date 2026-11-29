@@ -28,4 +28,4 @@ export const SITE_ADMIN_GROUPS = [
       { href: "/admin/faq", label: "よくある質問" },
     ],
   },
-];
+] as const;

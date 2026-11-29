@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarClock, ChevronDown, Inbox } from "lucide-react";
+import { Bell, CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock3, FileText, Inbox, TriangleAlert, Wallet } from "lucide-react";
 import { requireAdminPage } from "@/lib/admin-page-auth";
 import { accountingDate, accountingParts } from "@/lib/admin-finance";
 import { notificationFilters } from "@/lib/admin-notifications";
@@ -37,9 +37,13 @@ export default async function AdminDashboard() {
   ]);
 
   const priorities = [
-    { label: "期限超過", count: activeOrders.filter(order => matchesOrderDue(order, "overdue", today)).length, href: "/admin/orders?due=overdue&sort=deadline", urgent: true },
-    { label: "今日締切", count: activeOrders.filter(order => matchesOrderDue(order, "today", today)).length, href: "/admin/orders?due=today&sort=deadline" },
-    { label: "新規未対応", count: activeOrders.filter(order => order.status === "PENDING").length, href: "/admin/orders?status=PENDING&sort=deadline" },
+    { label: "期限超過", count: activeOrders.filter(order => matchesOrderDue(order, "overdue", today)).length, href: "/admin/orders?due=overdue&sort=deadline", icon: TriangleAlert, tone: "overdue" },
+    { label: "今日締切", count: activeOrders.filter(order => matchesOrderDue(order, "today", today)).length, href: "/admin/orders?due=today&sort=deadline", icon: Clock3, tone: "today" },
+    { label: "新規未対応", count: activeOrders.filter(order => order.status === "PENDING").length, href: "/admin/orders?status=PENDING&sort=deadline", icon: Inbox, tone: "neutral" },
+  ];
+  const waiting = [
+    { label: "見積・連絡待ち", count: activeOrders.filter(order => order.status === "ESTIMATING").length, href: "/admin/orders?status=ESTIMATING&sort=deadline", icon: FileText },
+    { label: "入金待ち", count: activeOrders.filter(order => order.status === "WAITING_PAYMENT").length, href: "/admin/orders?status=WAITING_PAYMENT&sort=deadline", icon: Wallet },
   ];
   const upcomingOrders = activeOrders
     .flatMap(order => {
@@ -62,70 +66,95 @@ export default async function AdminDashboard() {
   ].sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, 5);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 pb-8">
-      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="text-2xl font-bold text-slate-900">ホーム</h1>
-        <time dateTime={today} className="text-sm text-slate-600">{homeDate.format(now)}</time>
+    <div className="mx-auto max-w-6xl space-y-5 pb-8 sm:space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-stone-200 pb-4 sm:pb-5">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-stone-900 sm:text-4xl">ホーム</h1>
+        <time dateTime={today} className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm font-medium text-stone-700">
+          <CalendarDays aria-hidden="true" className="size-4 text-orange-700" />{homeDate.format(now)}
+        </time>
       </header>
 
-      <section className="rounded-xl border border-slate-200 bg-white px-3 py-3 sm:px-5" aria-labelledby="admin-priorities">
-        <h2 id="admin-priorities" className="px-1 text-sm font-semibold text-slate-900">今日の対応</h2>
-        <div className="mt-2 grid grid-cols-3 gap-1 sm:gap-2">
-          {priorities.map(({ label, count, href, urgent }) => (
-            <Link key={href} href={href} className="flex min-w-0 flex-col gap-1 rounded-lg px-1 py-2 hover:bg-orange-50 min-[360px]:px-2 sm:px-3">
-              <span className="text-sm font-medium whitespace-nowrap text-slate-700">{label}</span>
-              <span className={`text-2xl leading-none font-bold tabular-nums ${count === 0 ? "text-slate-500" : urgent ? "text-red-700" : "text-slate-900"}`}>
-                {count}<span className="ml-1 text-xs font-medium">件</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 border-t border-slate-100 px-1 text-sm">
-          <Link href="/admin/orders?status=ESTIMATING&sort=deadline" className="py-2 text-slate-700 hover:text-orange-800 hover:underline">見積・連絡待ち <strong>{activeOrders.filter(order => order.status === "ESTIMATING").length}件</strong></Link>
-          <Link href="/admin/orders?status=WAITING_PAYMENT&sort=deadline" className="py-2 text-slate-700 hover:text-orange-800 hover:underline">入金待ち <strong>{activeOrders.filter(order => order.status === "WAITING_PAYMENT").length}件</strong></Link>
+      <section aria-labelledby="admin-priorities">
+        <div className="mb-2.5 flex min-h-8 flex-wrap items-center justify-between gap-x-3 sm:mb-3">
+          <h2 id="admin-priorities" className="text-base font-bold text-stone-900">今日の対応</h2>
           {failedNotificationsCount > 0 && (
-            <Link href="/admin/notifications?status=failed" className="inline-flex items-center gap-1.5 py-2 font-semibold text-red-700 hover:underline">
-              <Bell aria-hidden="true" className="size-4" /> 通知失敗 {failedNotificationsCount}件
+            <Link href="/admin/notifications?status=failed" className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 text-sm font-semibold text-red-800 hover:border-red-400">
+              <Bell aria-hidden="true" className="size-4 shrink-0" /><span>通知失敗 {failedNotificationsCount}件</span>
             </Link>
           )}
         </div>
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white px-4 sm:px-5" aria-labelledby="admin-upcoming">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <h2 id="admin-upcoming" className="flex items-center gap-2 py-3 text-sm font-semibold text-slate-900"><CalendarClock aria-hidden="true" className="size-4 text-slate-500" />納期が近い案件</h2>
-          <Link href="/admin/orders?sort=deadline" className="inline-flex min-h-11 items-center text-sm font-semibold text-orange-800 hover:underline">依頼一覧へ</Link>
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
+          {priorities.map(({ label, count, href, icon: Icon, tone }) => {
+            const overdue = tone === "overdue" && count > 0;
+            const todayCard = tone === "today";
+            return (
+              <Link key={href} href={href} className={`group flex min-w-0 flex-col gap-1.5 rounded-xl border px-2 py-2.5 shadow-xs transition-colors sm:gap-2 sm:rounded-2xl sm:px-4 sm:py-3.5 ${overdue ? "border-red-200 bg-red-50 hover:border-red-400" : todayCard ? "border-orange-200 bg-orange-50/80 hover:border-orange-400" : "border-stone-200 bg-white hover:border-orange-300"}`}>
+                <span className="flex items-center justify-between gap-1">
+                  <span className={`grid size-7 place-items-center rounded-lg sm:size-8 ${overdue ? "bg-red-100 text-red-700" : todayCard ? "bg-orange-100 text-orange-800" : "bg-stone-100 text-stone-600"}`}><Icon aria-hidden="true" className="size-4" /></span>
+                  <ChevronRight aria-hidden="true" className="size-3.5 text-stone-500 group-hover:text-orange-800 sm:size-4" />
+                </span>
+                <span className="text-[0.8125rem] leading-5 font-semibold whitespace-nowrap text-stone-700 sm:text-sm">{label}</span>
+                <span className={`text-[1.625rem] leading-none font-bold tabular-nums sm:text-4xl ${overdue ? "text-red-800" : count === 0 ? "text-stone-500" : "text-stone-900"}`}>
+                  {count}<span className="ml-1 text-xs font-medium text-stone-600">件</span>
+                </span>
+              </Link>
+            );
+          })}
         </div>
-        {upcomingOrders.length > 0 ? (
-          <ul className="divide-y divide-slate-100 border-t border-slate-100">
-            {upcomingOrders.map(order => {
-              const status = normalizeOrderStatus(order.status);
-              const overdue = order.deadline < today;
-              const todayDeadline = order.deadline === today;
-              return (
-                <li key={order.id}>
-                  <Link href={`/admin/orders/${order.id}`} className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-2.5 hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto_6.5rem] sm:gap-x-5">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-slate-900">{order.songTitle || "案件名未定"}</span>
-                      <span className="block truncate text-xs text-slate-600">{order.companyName || order.clientName} 様</span>
-                    </span>
-                    <span className="text-right text-sm">
-                      {overdue && <span className="block font-semibold text-red-700">期限超過</span>}
-                      {todayDeadline && <span className="block font-semibold text-orange-800">今日締切</span>}
-                      <time dateTime={order.deadline} className={overdue || todayDeadline ? "text-xs text-slate-600" : "font-medium text-slate-700"}>{order.deadline.replaceAll("-", "/")}</time>
-                    </span>
-                    <span className={`mt-1 w-fit rounded border px-2 py-0.5 text-xs font-medium sm:mt-0 sm:justify-self-end ${ORDER_STATUS_COLORS[status] || "border-slate-200 text-slate-600"}`}>{ORDER_STATUS_LABELS[status] || status}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className="border-t border-slate-100 py-5 text-sm text-slate-600">進行中で納期が確定している案件はありません。</p>}
       </section>
 
-      <details className="group rounded-xl border border-slate-200 bg-white px-4 sm:px-5">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
-          <Inbox aria-hidden="true" className="size-4 text-slate-500" /> 最近の履歴 <ChevronDown aria-hidden="true" className="ml-auto size-4 text-slate-500 group-open:rotate-180" />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.43fr)] xl:items-start xl:gap-5">
+        <section className="min-w-0 rounded-2xl border border-stone-200 bg-white px-3 shadow-xs sm:px-5" aria-labelledby="admin-upcoming">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 py-1.5 sm:py-2">
+            <h2 id="admin-upcoming" className="flex min-h-10 items-center gap-2 text-base font-bold text-stone-900"><CalendarClock aria-hidden="true" className="size-4 shrink-0 text-orange-700" />納期が近い案件</h2>
+            <Link href="/admin/orders?sort=deadline" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-orange-800 hover:underline">依頼一覧へ<ChevronRight aria-hidden="true" className="size-3.5" /></Link>
+          </div>
+          {upcomingOrders.length > 0 ? (
+            <ul className="divide-y divide-stone-100 border-t border-stone-100">
+              {upcomingOrders.map(order => {
+                const status = normalizeOrderStatus(order.status);
+                const overdue = order.deadline < today;
+                const todayDeadline = order.deadline === today;
+                return (
+                  <li key={order.id}>
+                    <Link href={`/admin/orders/${order.id}`} className="-mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg px-1 py-2.5 hover:bg-stone-50 sm:-mx-2 sm:grid-cols-[minmax(0,1fr)_auto_5rem] sm:gap-x-4 sm:px-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-stone-900">{order.songTitle || "案件名未定"}</span>
+                        <span className="block truncate text-xs text-stone-600">{order.companyName || order.clientName} 様</span>
+                      </span>
+                      <span className="text-right text-sm tabular-nums">
+                        {overdue && <span className="block font-semibold text-red-700">期限超過</span>}
+                        {todayDeadline && <span className="block font-semibold text-orange-800">今日締切</span>}
+                        <time dateTime={order.deadline} className={overdue || todayDeadline ? "text-xs text-stone-600" : "font-medium text-stone-700"}>{order.deadline.replaceAll("-", "/")}</time>
+                      </span>
+                      <span className={`mt-1 w-fit rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap sm:mt-0 sm:justify-self-end ${ORDER_STATUS_COLORS[status] || "border-stone-200 text-stone-600"}`}>{ORDER_STATUS_LABELS[status] || status}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="border-t border-stone-100 py-5 text-sm text-stone-600">進行中で納期が確定している案件はありません。</p>}
+        </section>
+
+        <section className="min-w-0 rounded-2xl border border-stone-200 bg-white px-3 shadow-xs sm:px-5" aria-labelledby="admin-waiting">
+          <h2 id="admin-waiting" className="flex min-h-[3.5rem] items-center text-base font-bold text-stone-900 sm:min-h-[3.75rem]">対応状況</h2>
+          <ul className="divide-y divide-stone-100 border-t border-stone-100">
+            {waiting.map(({ label, count, href, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} className="-mx-1 flex min-h-12 items-center gap-2.5 rounded-lg px-1 text-sm text-stone-800 hover:bg-stone-50 sm:-mx-2 sm:px-2">
+                  <Icon aria-hidden="true" className="size-4 shrink-0 text-stone-500" />
+                  <span className="flex-1 font-medium">{label}</span><strong className="tabular-nums">{count}件</strong>
+                  <ChevronRight aria-hidden="true" className="size-3.5 text-stone-500" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <details className="group rounded-2xl border border-stone-200 bg-white px-3 shadow-xs sm:px-5">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-stone-800 [&::-webkit-details-marker]:hidden">
+          <Inbox aria-hidden="true" className="size-4 text-stone-500" /> 最近の履歴 <ChevronDown aria-hidden="true" className="ml-auto size-4 text-stone-500 group-open:rotate-180" />
         </summary>
         <div className="grid gap-5 border-t border-slate-100 pt-3 pb-4 sm:grid-cols-2">
           <section>
