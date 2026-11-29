@@ -3,16 +3,26 @@ import Link from "next/link";
 import { type OrderFilters, parseOrderFilters, orderFilterUrl, matchesOrderDue, matchesOrderStatus, compareOrderDeadlines, todayInJapan } from "@/lib/admin-order-filters";
 import { ORDER_STATUS_LABELS as STATUS_LABELS, ORDER_STATUS_OPTIONS as STATUS_OPTIONS } from "@/lib/order-status";
 import type { OrderRecord } from "@/lib/admin-types";
+import { OrderListFilters } from "@/components/admin/OrderListFilters";
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Search, ArrowUpDown, ChevronDown, Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { parseAdminMoney, patchAdminOrder, syncAdminDeadline, setClientRepeater } from "@/lib/admin-order-client";
 import { sameEstimateClient } from "@/lib/estimates";
 
 // orderの型定義（簡易版）
 type Order = OrderRecord;
+type OrderListProps = {
+  initialOrders: Order[];
+  trackTitles?: Record<string, string[]>;
+  archived?: boolean;
+  initialFilters?: OrderFilters;
+  today?: string;
+  customer?: string;
+  tests?: string;
+};
 
 function OrderIdentity({ order }: { order: Order }) {
   const requester = order.companyName || order.clientName;
@@ -34,7 +44,12 @@ function OrderIdentity({ order }: { order: Order }) {
   );
 }
 
-export function OrderListClient({ initialOrders, trackTitles = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide" }: { initialOrders: Order[], trackTitles?: Record<string, string[]>, archived?: boolean, initialFilters?: OrderFilters, today?: string, customer?: string, tests?: string }) {
+export function OrderListView({ filterKey, ...props }: OrderListProps & { filterKey: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return <OrderListClient key={filterKey} {...props} filtersExpanded={expanded} onToggleFilters={() => setExpanded(value => !value)} />;
+}
+
+export function OrderListClient({ initialOrders, trackTitles = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide", filtersExpanded = false, onToggleFilters }: OrderListProps & { filtersExpanded?: boolean; onToggleFilters?: () => void }) {
   const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>(initialOrders);
@@ -52,6 +67,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
   const [sortOrder, setSortOrder] = useState<OrderFilters["sort"]>(initialFilters.sort);
   const [serviceFilter, setServiceFilter] = useState<string>(initialFilters.service);
   const [searchQuery, setSearchQuery] = useState<string>(initialFilters.q);
+  const pendingFilters = useRef({ filters: initialFilters, customer, tests, path: "" });
 
   const [editingStatusId, setEditingStatusId] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -183,10 +199,20 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
   const isCanceled = (status: string) => status === "CANCELED" || status === "CANCELLED";
 
   const changeFilters = (update: Partial<OrderFilters>, extra: { customer?: string; tests?: string } = {}) => {
-    const url = new URL(orderFilterUrl({ ...initialFilters, service: serviceFilter, q: searchQuery, sort: sortOrder, ...update }, archived), window.location.origin);
-    if ((extra.customer ?? customer) !== "ALL") url.searchParams.set("customer", extra.customer ?? customer);
-    if ((extra.tests ?? tests) !== "hide") url.searchParams.set("tests", extra.tests ?? tests);
-    router.replace(url.pathname + url.search, { scroll: false });
+    const pending = pendingFilters.current;
+    const filters = { ...pending.filters, q: searchQuery, ...update };
+    const nextCustomer = extra.customer ?? pending.customer;
+    const nextTests = extra.tests ?? pending.tests;
+    const url = new URL(orderFilterUrl(filters, archived), window.location.origin);
+    if (nextCustomer !== "ALL") url.searchParams.set("customer", nextCustomer);
+    if (nextTests !== "hide") url.searchParams.set("tests", nextTests);
+    const path = url.pathname + url.search;
+    if (update.service !== undefined) setServiceFilter(update.service);
+    if (update.sort !== undefined) setSortOrder(update.sort);
+    if (update.q !== undefined) setSearchQuery(update.q);
+    if (path === (pending.path || window.location.pathname + window.location.search)) return;
+    pendingFilters.current = { filters, customer: nextCustomer, tests: nextTests, path };
+    router.replace(path, { scroll: false });
   };
 
   // ベースとなるフィルタリング (サービス・検索)
@@ -274,73 +300,16 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
       )}
       {archived && <p className="text-sm text-slate-600">アーカイブ済みの依頼です。「復元」で通常の一覧へ戻せます。売上集計からは除外されません。</p>}
       {lastArchived && <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3 text-sm"><span>依頼をアーカイブしました。</span><button disabled={isSaving} onClick={() => void undoArchive()} className="underline font-bold text-orange-700 p-2">アーカイブを取り消す</button></div>}
-      {/* 上部フィルター (サービス種別 ＋ 検索 ＋ ソート) */}
-      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-3 rounded-xl shadow-sm border border-slate-200">
-        <div className="flex overflow-x-auto items-center gap-1.5 p-1 bg-slate-100 rounded-lg scrollbar-hide">
-          <button
-            onClick={() => { setServiceFilter("ALL"); changeFilters({ service: "ALL" }); }}
-            className={`whitespace-nowrap px-3 py-2 md:py-1.5 rounded-md text-sm md:text-xs font-bold transition-all ${serviceFilter === 'ALL' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-          >
-            すべて
-          </button>
-          <button
-            onClick={() => { setServiceFilter("MIX"); changeFilters({ service: "MIX" }); }}
-            className={`whitespace-nowrap px-3 py-2 md:py-1.5 rounded-md text-sm md:text-xs font-bold transition-all ${serviceFilter === 'MIX' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-          >
-            MIX・マスタリング
-          </button>
-          <button
-            onClick={() => { setServiceFilter("ORIGINAL"); changeFilters({ service: "ORIGINAL" }); }}
-            className={`whitespace-nowrap px-3 py-2 md:py-1.5 rounded-md text-sm md:text-xs font-bold transition-all ${serviceFilter === 'ORIGINAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-          >
-            オリジナル楽曲制作
-          </button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-3 md:top-2.5 h-4 w-4 text-slate-500" />
-            <input aria-label="依頼を検索"
-              type="text"
-              placeholder="会社名, 名前, 曲名, メール..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)} onBlur={() => changeFilters({ q: searchQuery })} onKeyDown={e => { if (e.key === "Enter") changeFilters({ q: searchQuery }); }}
-              className="w-full border border-slate-200 rounded-lg text-base md:text-sm bg-slate-50 text-slate-900 placeholder:text-slate-500 py-2.5 pr-3 pl-9 md:py-2 md:pr-3 md:pl-9 outline-none focus:bg-white focus:ring-2 focus:ring-orange-500/50 transition-colors"
-            />
-          </div>
-          <div className="relative flex-1 sm:flex-none group">
-            <select aria-label="表示順序"
-              value={sortOrder}
-              onChange={(e) => { const sort = e.target.value as OrderFilters["sort"]; setSortOrder(sort); changeFilters({ sort }); }}
-              className="w-full appearance-none border border-slate-200 rounded-lg text-base md:text-sm bg-slate-50 text-slate-900 py-2.5 pl-3 pr-9 md:py-2 md:pl-3 md:pr-9 outline-none focus:bg-white focus:ring-2 focus:ring-orange-500/50 transition-colors"
-            >
-              <option value="desc">新しい順</option>
-              <option value="asc">古い順</option><option value="deadline">納期が近い順</option>
-            </select>
-            <ArrowUpDown className="absolute right-3 top-3 md:top-2.5 h-4 w-4 text-slate-500 pointer-events-none group-focus-within:text-orange-500" />
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-3 items-center text-sm">
-        <label className="flex gap-2 items-center">依頼元
-          <select aria-label="個人・法人で絞り込み" value={customer} onChange={e => changeFilters({}, { customer: e.target.value })} className="border rounded-lg bg-white p-2"><option value="ALL">個人・法人すべて</option><option value="PERSONAL">個人</option><option value="BUSINESS">法人</option></select>
-        </label>
-        <label className="flex gap-2 items-center">データ
-          <select aria-label="テストデータの表示" value={tests} onChange={e => changeFilters({}, { tests: e.target.value })} className="border rounded-lg bg-white p-2"><option value="hide">通常のみ</option><option value="only">テストのみ</option><option value="all">テストを含む</option></select>
-        </label>
-        <label className="flex flex-wrap gap-2 items-center">ステータス
-          <select aria-label="ステータスで絞り込み" value={initialFilters.status} onChange={e => changeFilters({ status: e.target.value })} className="border rounded-lg bg-white p-2 max-w-full">
-            <option value="ALL">すべて</option>{STATUS_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-wrap gap-2 items-center">確定納期
-          <select aria-label="確定納期で絞り込み" value={initialFilters.due} onChange={e => changeFilters({ due: e.target.value, status: "ALL", sort: "deadline" })} className="border rounded-lg bg-white p-2 max-w-full">
-            <option value="ALL">すべて</option><option value="today">今日締切</option><option value="overdue">期限超過</option>
-          </select>
-        </label>
-        <Link href={archived ? "/admin/orders?archive=1" : "/admin/orders"} className="underline p-2">絞り込みを解除</Link>
-      </div>
+      <OrderListFilters
+        filters={{ ...initialFilters, service: serviceFilter, q: searchQuery, sort: sortOrder }}
+        customer={customer}
+        tests={tests}
+        archived={archived}
+        expanded={filtersExpanded}
+        onToggle={onToggleFilters}
+        onSearch={setSearchQuery}
+        onApply={changeFilters}
+      />
       {/* メインタブとサマリー */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <nav className="flex flex-wrap gap-x-4 border-b border-slate-200 px-1 w-full sm:w-auto" aria-label="依頼ステータス">

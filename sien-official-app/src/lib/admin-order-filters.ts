@@ -15,7 +15,7 @@ export function parseOrderFilters(params: Record<string, string | string[] | und
 export function orderFilterUrl(filters: OrderFilters, archived = false) {
   const params = new URLSearchParams();
   if (archived) params.set("archive", "1");
-  for (const [key, value] of Object.entries(filters)) if (value && value !== "ALL" && !(key === "sort" && value === "desc")) params.set(key, value);
+  for (const [key, value] of Object.entries(filters)) if (value && (key === "q" || value !== "ALL") && !(key === "sort" && value === "desc")) params.set(key, value);
   return "/admin/orders" + (params.size ? "?" + params.toString() : "");
 }
 export function todayInJapan(now = new Date()) {

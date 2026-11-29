@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/admin-page-auth";
 import { prisma } from "@/lib/prisma";
-import { OrderListClient } from "@/components/admin/OrderListClient";
+import { OrderListView } from "@/components/admin/OrderListClient";
 import { parseOrderFilters, todayInJapan } from "@/lib/admin-order-filters";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +10,10 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   const params = await searchParams;
   const archived = params.archive === "1";
   const filters = parseOrderFilters(params);
+  const customer = params.customer === "BUSINESS" || params.customer === "PERSONAL" ? params.customer : "ALL";
+  const tests = params.tests === "only" || params.tests === "all" ? params.tests : "hide";
   const records = await prisma.order.findMany({
-    where: { isArchived: archived, ...(params.tests === "only" ? { isTest: true } : params.tests === "all" ? {} : { isTest: false }), ...(params.customer === "BUSINESS" || params.customer === "PERSONAL" ? { customerType: params.customer } : {}) },
+    where: { isArchived: archived, ...(tests === "only" ? { isTest: true } : tests === "all" ? {} : { isTest: false }), ...(customer === "ALL" ? {} : { customerType: customer }) },
     orderBy: { createdAt: "desc" },
     include: { tracks: { select: { songTitle: true } } },
   });
@@ -28,7 +30,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <h1 className="text-3xl font-bold text-slate-900">ご依頼管理</h1>
       </div>
 
-      <OrderListClient key={JSON.stringify([archived, filters, params.tests, params.customer])} initialOrders={orders} trackTitles={trackTitles} archived={archived} initialFilters={filters} customer={typeof params.customer === "string" ? params.customer : "ALL"} tests={typeof params.tests === "string" ? params.tests : "hide"} today={todayInJapan()} />
+      <OrderListView key={archived ? "archived" : "current"} filterKey={JSON.stringify([filters, tests, customer])} initialOrders={orders} trackTitles={trackTitles} archived={archived} initialFilters={filters} customer={customer} tests={tests} today={todayInJapan()} />
     </div>
   );
 }

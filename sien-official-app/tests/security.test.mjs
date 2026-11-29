@@ -703,6 +703,7 @@ test('dashboard deadline filters share strict dates and Japan-time boundaries wi
   assert.equal(matchesOrderStatus('CANCELLED','CANCELED'),true);
   const filters=parseOrderFilters({status:'WAITING_PAYMENT',due:'overdue',service:'MIX',q:'QA',sort:'deadline'});
   assert.equal(orderFilterUrl(filters,true),'/admin/orders?archive=1&status=WAITING_PAYMENT&due=overdue&service=MIX&q=QA&sort=deadline');
+  assert.equal(orderFilterUrl(parseOrderFilters({q:'ALL'})),'/admin/orders?q=ALL');
   assert.equal(parseOrderFilters({status:'INVALID',due:'INVALID'}).status,'ALL');
 });
 
