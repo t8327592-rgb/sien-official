@@ -6,13 +6,20 @@ import { readJson, ApiError, apiErrorResponse } from "@/lib/api-input";
 import { validateAdminOrderUpdate, reconcileAdminOrderPrice } from "@/lib/admin-order-input";
 import { adjustmentAmount, readRevenueAdjustment, revenueAtDelivery } from "@/lib/order-revenue";
 import { completeTrackOrder } from "@/lib/admin-track-delivery";
+import { orderQuoteBasis } from "@/lib/order-quote";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest(request))) return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
 
     const { id } = await params;
-    const update = validateAdminOrderUpdate(await readJson(request));
+    const body = await readJson(request);
+    const { quoteBasis, previousPrice, ...fields } = body;
+    const savingQuote = quoteBasis !== undefined;
+    if (savingQuote && (Object.keys(fields).length !== 1 || fields.price === undefined || previousPrice === undefined)) {
+      throw new ApiError(400, "見積もりの入力を確認してください。");
+    }
+    const update = validateAdminOrderUpdate(savingQuote ? fields : body);
     const { status, clientEmail, twitterId, clientName, isRepeater } = update;
 
     const currentOrder = await prisma.order.findUnique({ where: { id } });
@@ -20,7 +27,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
     }
 
-    reconcileAdminOrderPrice(update, currentOrder);
+    if (savingQuote) {
+      const receipt = await prisma.submissionReceipt.findUnique({
+        where: { entityType_entityId: { entityType: "ORDER", entityId: id } },
+        select: { quote: true },
+      });
+      const basis = orderQuoteBasis(receipt?.quote, currentOrder);
+      if (quoteBasis !== (basis?.amount ?? null) || (previousPrice !== currentOrder.price && update.price !== currentOrder.price)) {
+        throw new ApiError(409, "見積もりが更新されています。ページを再読み込みしてから、もう一度金額を確認してください。");
+      }
+      // The quote total can include consultation fees. Keep the original breakdown separate.
+      if (update.price === currentOrder.price) return NextResponse.json({ success: true, order: currentOrder });
+    } else {
+      reconcileAdminOrderPrice(update, currentOrder);
+    }
     const dataToUpdate: Prisma.OrderUpdateManyMutationInput = { ...update };
     if (isRepeater === undefined) {
       const emailChanged = clientEmail !== undefined && clientEmail !== currentOrder.clientEmail;

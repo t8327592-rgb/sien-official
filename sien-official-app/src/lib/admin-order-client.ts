@@ -1,9 +1,11 @@
 import type { OrderRecord } from "@/lib/admin-types";
 
 export function parseAdminMoney(value: string): number | null {
-  if (!value.trim()) return null;
-  if (!/^\d+$/.test(value.trim())) throw new Error("金額は0円以上の整数で入力してください。");
-  const amount = Number(value);
+  const normalized = value.normalize("NFKC").trim();
+  if (!normalized) return null;
+  const match = normalized.match(/^(?:¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)(?:\s*円)?$/);
+  if (!match) throw new Error("金額は0円以上の整数で入力してください。");
+  const amount = Number(match[1].replaceAll(",", ""));
   if (!Number.isSafeInteger(amount) || amount > 2147483647) throw new Error("金額が大きすぎます。");
   return amount;
 }

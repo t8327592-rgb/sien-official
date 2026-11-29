@@ -11,12 +11,14 @@ import { ChevronDown, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { parseAdminMoney, patchAdminOrder, syncAdminDeadline, setClientRepeater } from "@/lib/admin-order-client";
 import { sameEstimateClient } from "@/lib/estimates";
+import { orderQuoteBasis, quoteDifferenceLabel, type OrderQuoteBasis } from "@/lib/order-quote";
 
 // orderの型定義（簡易版）
 type Order = OrderRecord;
 type OrderListProps = {
   initialOrders: Order[];
   trackTitles?: Record<string, string[]>;
+  quoteBases?: Record<string, OrderQuoteBasis | null>;
   archived?: boolean;
   initialFilters?: OrderFilters;
   today?: string;
@@ -49,7 +51,7 @@ export function OrderListView({ filterKey, ...props }: OrderListProps & { filter
   return <OrderListClient key={filterKey} {...props} filtersExpanded={expanded} onToggleFilters={() => setExpanded(value => !value)} />;
 }
 
-export function OrderListClient({ initialOrders, trackTitles = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide", filtersExpanded = false, onToggleFilters }: OrderListProps & { filtersExpanded?: boolean; onToggleFilters?: () => void }) {
+export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide", filtersExpanded = false, onToggleFilters }: OrderListProps & { filtersExpanded?: boolean; onToggleFilters?: () => void }) {
   const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>(initialOrders);
@@ -74,7 +76,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
   const [isSaving, setIsSaving] = useState(false);
 
   // インライン編集用の状態
-  const [editingField, setEditingField] = useState<{orderId: string, field: string} | null>(null);
+  const [editingField, setEditingField] = useState<{orderId: string, field: "deadline" | "price"} | null>(null);
   const [editValue, setEditValue] = useState<string>("");
 
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -154,21 +156,28 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
     } catch (error) { toast.error(error instanceof Error ? error.message : "更新に失敗しました"); }
     finally { savingRef.current = false; setIsSaving(false); }
   };
-  const startEditing = (orderId: string, field: string, initialValue: string | number | null, e: React.MouseEvent) => {
+  const startEditing = (orderId: string, field: "deadline" | "price", initialValue: string | number | null, e: React.MouseEvent) => {
     e.stopPropagation();
     if (savingRef.current || editingField) return;
     setEditingField({ orderId, field });
     setEditValue(initialValue === null ? "" : String(initialValue));
   };
 
+  const quoteBasisFor = (order: Order) => quoteBases[order.id] ?? orderQuoteBasis(undefined, order);
+
   const saveEdit = async () => {
     if (!editingField || savingRef.current) return;
     const { orderId, field } = editingField;
+    const order = orders.find(item => item.id === orderId);
+    if (!order) return;
     savingRef.current = true;
     setIsSaving(true);
     try {
       const value = field === "price" ? parseAdminMoney(editValue) : editValue.trim() || null;
-      const updated = await patchAdminOrder(orderId, { [field]: value });
+      const body = field === "price"
+        ? { price: value, quoteBasis: quoteBasisFor(order)?.amount ?? null, previousPrice: order.price }
+        : { deadline: value };
+      const updated = await patchAdminOrder(orderId, body);
       setOrders(prev => prev.map(o => o.id === orderId ? updated : o));
       setEditingField(null);
       toast.success("保存しました");
@@ -186,13 +195,43 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
 
   const editKeys = (event: React.KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
-    if (event.key === "Enter") { event.preventDefault(); void saveEdit(); }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (editingField?.field === "deadline") void saveEdit();
+    }
     if (event.key === "Escape" && !savingRef.current) { event.preventDefault(); setEditingField(null); }
   };
-  const editActions = () => <span className="flex justify-end gap-2 mt-1" onClick={event => event.stopPropagation()}>
-    <button disabled={isSaving} onClick={() => void saveEdit()} className="px-2 py-1 rounded bg-slate-800 text-white disabled:opacity-50">{isSaving ? "保存中…" : "保存"}</button>
+  const editActions = (invalid = false) => <span className="flex justify-end gap-2 mt-1" onClick={event => event.stopPropagation()}>
+    <button disabled={isSaving || invalid} onClick={() => void saveEdit()} className="px-2 py-1 rounded bg-slate-800 text-white disabled:opacity-50">{isSaving ? "保存中…" : "保存"}</button>
     <button disabled={isSaving} onClick={() => setEditingField(null)} className="px-2 py-1 rounded border bg-white">取消</button>
   </span>;
+
+  const renderQuote = (order: Order) => {
+    const basis = quoteBasisFor(order);
+    if (editingField?.orderId !== order.id || editingField.field !== "price") {
+      const difference = basis && order.price !== null ? order.price - basis.amount : 0;
+      return <button type="button" aria-label="見積もりを編集" onClick={e => startEditing(order.id, "price", order.price, e)} className="rounded px-1 py-0.5 text-right font-bold text-slate-900 hover:bg-orange-50">
+        <span className="underline decoration-slate-300 decoration-dashed underline-offset-4">{order.price !== null ? `¥${order.price.toLocaleString("ja-JP")}` : <span className="text-xs font-normal text-slate-500">{basis ? "要見積もり" : "未見積もり"}</span>}</span>
+        {difference !== 0 && <span className="mt-0.5 block text-xs font-medium text-slate-600">{quoteDifferenceLabel(difference)}</span>}
+      </button>;
+    }
+
+    let total: number | null = null;
+    let validation = "";
+    try { total = parseAdminMoney(editValue); }
+    catch (error) { validation = error instanceof Error ? error.message : "金額を確認してください。"; }
+
+    return <div className="min-w-36 space-y-1 text-right text-xs" onClick={event => event.stopPropagation()}>
+      <input aria-label="合計金額" aria-invalid={!!validation} disabled={isSaving} autoFocus inputMode="numeric"
+        value={editValue} onFocus={event => event.target.select()} onChange={event => setEditValue(event.target.value)} onKeyDown={editKeys}
+        placeholder="見積総額" className="w-28 rounded border border-slate-300 px-2 py-1.5 text-right font-bold outline-none focus:ring-2 focus:ring-orange-500" />
+      <div aria-live="polite" className="whitespace-normal font-normal text-slate-600">
+        {basis ? <p>{basis.source === "receipt" ? "受付時の金額" : "保存済み内訳"} ¥{basis.amount.toLocaleString("ja-JP")}</p> : <p>差額の基準となる金額がありません</p>}
+        {validation ? <p className="text-red-700">{validation}</p> : total === null ? order.price !== null && <p>見積もりを未設定に戻します</p> : basis && <p className="font-bold text-orange-800">{quoteDifferenceLabel(total - basis.amount)}</p>}
+      </div>
+      {editActions(!!validation || total === order.price)}
+    </div>;
+  };
 
   // 各タブ用のフィルタリング関数
   const isInProgress = (status: string) => ["PENDING", "ESTIMATING", "WAITING_PAYMENT", "WORKING"].includes(status);
@@ -475,23 +514,9 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
                       )}
                     </div>
                   </div>
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-500 font-bold">見積もり</span>
-                    <div role="button" tabIndex={0} aria-label="納期・金額を編集" onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }} onClick={(e) => startEditing(order.id, 'price', order.price, e)} className="cursor-pointer hover:bg-slate-50 px-2 py-1 -mr-2 rounded transition-colors text-right">
-                      {editingField?.orderId === order.id && editingField?.field === 'price' ? (
-                        <><input aria-label="合計金額" disabled={isSaving}
-                          autoFocus
-                          value={editValue}
-                          onChange={e => setEditValue(e.target.value)}
-
-                          onKeyDown={editKeys}
-                          onClick={e => e.stopPropagation()}
-                          className="border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-right font-bold w-24"
-                         />{editActions()}</>
-                      ) : (
-                        <span className="text-slate-900 font-bold text-sm underline decoration-slate-300 decoration-dashed underline-offset-4">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal">未見積もり</span>}</span>
-                      )}
-                    </div>
+                  <div className="flex items-start justify-between gap-2 text-xs">
+                    <span className="shrink-0 pt-1 text-slate-500 font-bold">見積もり</span>
+                    {renderQuote(order)}
                   </div>
 
                   {(archived || activeTab === "CANCELED") && (
@@ -625,21 +650,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, archived = fa
                         <span className="hover:bg-slate-100 p-1 rounded transition-colors -ml-1 border border-transparent hover:border-slate-200 border-dashed">{order.deadline || <span className="text-slate-400">未定</span>}</span>
                       )}
                     </td>
-                    <td role="button" tabIndex={0} aria-label="納期・金額を編集" onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }} className="py-3 pl-2 pr-4 font-bold text-slate-900 text-right cursor-text whitespace-nowrap" onClick={(e) => startEditing(order.id, 'price', order.price, e)}>
-                      {editingField?.orderId === order.id && editingField?.field === 'price' ? (
-                        <><input aria-label="合計金額" disabled={isSaving}
-                          autoFocus
-                          value={editValue}
-                          onChange={e => setEditValue(e.target.value)}
-
-                          onKeyDown={editKeys}
-                          onClick={e => e.stopPropagation()}
-                          className="border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 w-24 text-right"
-                         />{editActions()}</>
-                      ) : (
-                        <span className="hover:bg-slate-100 p-1 rounded transition-colors -mr-1 border border-transparent hover:border-slate-200 border-dashed">{order.price !== null ? `¥${order.price.toLocaleString()}` : <span className="text-slate-400 font-normal text-xs">未見積もり</span>}</span>
-                      )}
-                    </td>
+                    <td className="py-3 pl-2 pr-4 text-right whitespace-nowrap">{renderQuote(order)}</td>
                     {(archived || activeTab === "CANCELED") && (
                       <td className="py-3 text-center">
                         <button

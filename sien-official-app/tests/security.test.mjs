@@ -473,6 +473,33 @@ test('admin PATCH rejects malformed or invalid input before writes and detects c
   const count=writes;authorized=false;assert.equal((await PATCH(request({status:'PENDING'}),params)).status,401);assert.equal(writes,count);
 });
 
+test('list estimate saves against the receipt subtotal, preserves the breakdown, and prevents stale overwrites', async () => {
+  const receipt = { quote: { price: null, basePrice: 10000, optionPrice: 2000, hasConsultation: true } };
+  let order = { id: 'quote', basePrice: 11000, optionPrice: 2000, price: null, updatedAt: new Date(), financeVersion: 0, confirmedPrice: null };
+  const orderModel = {
+    findUnique: async () => order,
+    updateMany: async ({ where, data }) => {
+      assert.equal(where.financeVersion, order.financeVersion);
+      order = { ...order, ...data, financeVersion: order.financeVersion + data.financeVersion.increment };
+      return { count: 1 };
+    },
+  };
+  const prisma = {
+    order: orderModel,
+    submissionReceipt: { findUnique: async () => receipt },
+    $transaction: async work => work({ order: orderModel, $queryRaw: async () => [] }),
+  };
+  const { PATCH } = loader({ '@/lib/prisma': { prisma }, '@/lib/admin-api-auth': { isAdminRequest: async () => true } })('src/app/api/admin/orders/[id]/route.ts');
+  const save = (price, previousPrice, quoteBasis = 12000) => PATCH(request({ price, previousPrice, quoteBasis }), { params: Promise.resolve({ id: 'quote' }) });
+  assert.equal((await save(15000, null, 13000)).status, 409);
+  assert.equal((await save(15000, null)).status, 200);
+  assert.equal((await save(15000, null)).status, 200);
+  assert.equal(order.financeVersion, 1);
+  assert.equal((await save(17000, null)).status, 409);
+  assert.equal((await save(17000, 15000)).status, 200);
+  assert.deepEqual([order.price, order.basePrice, order.optionPrice, order.confirmedPrice], [17000, 11000, 2000, null]);
+});
+
 test('delivery revenue uses Japanese delivery date and saved amounts while honoring holds and manual records', () => {
   const { revenueAtDelivery, fixedRevenueOptions, priceWithAdjustment } = loader()('src/lib/order-revenue.ts');
   const delivery=new Date('2026-11-30T15:10:00Z');
@@ -489,7 +516,8 @@ test('delivery revenue uses Japanese delivery date and saved amounts while honor
 
 test('admin client rejects lossy money parsing and reports API/network/calendar failures', async () => {
   const load = loader(); const {parseAdminMoney}=load('src/lib/admin-order-client.ts');
-  for (const value of ['-100','1.5','1e3','1,000','a100']) assert.throws(()=>parseAdminMoney(value));
+  for (const value of ['-100','1.5','1e3','1,00','a100']) assert.throws(()=>parseAdminMoney(value));
+  for (const value of ['15,000', '¥15,000', '１５，０００円', '￥１５，０００円']) assert.equal(parseAdminMoney(value),15000);
   assert.equal(parseAdminMoney('0'),0); assert.equal(parseAdminMoney(''),null);
   for (const response of [Response.json({error:'内訳を確認してください'},{status:400}),new Response('bad',{status:500}),Response.json({success:true,order:{id:'other'}})]) {
     const {patchAdminOrder}=loader({fetch:async()=>response})('src/lib/admin-order-client.ts');
@@ -656,7 +684,7 @@ test('order list keeps edited input on save failure, saves once, and supports ex
     '@/lib/admin-order-client':{parseAdminMoney:value=>Number(value),syncAdminDeadline:async()=>'',patchAdminOrder:async()=>{calls++;await new Promise(resolve=>{release=resolve;});throw Error('保存に失敗しました');}},
   });
   const event={stopPropagation(){},preventDefault(){}};
-  client.render().filter(n=>n.props['aria-label']==='納期・金額を編集')[1].props.onClick(event);
+  client.render().find(n=>n.props['aria-label']==='見積もりを編集').props.onClick(event);
   let input=client.render().find(n=>n.type==='input'&&n.props['aria-label']==='合計金額');
   assert.equal(input.props.value,'0');assert.equal(input.props.onBlur,undefined);
   input.props.onChange({target:{value:'123'}});
@@ -667,6 +695,32 @@ test('order list keeps edited input on save failure, saves once, and supports ex
   assert.equal(input.props.value,'123');assert.equal(errors.length,1);
   input.props.onKeyDown({...event,key:'Escape'});
   assert.equal(client.render().filter(n=>n.type==='input'&&n.props['aria-label']==='合計金額').length,0);
+});
+
+test('order list previews pasted totals and keeps the intake subtotal on subsequent edits', async () => {
+  const order = { id: 'quote', status: 'ESTIMATING', serviceType: 'MIX', clientName: 'QA', clientEmail: 'qa@example.invalid', createdAt: new Date(), price: null, deadline: null };
+  const saves = [];
+  const { parseAdminMoney } = loader()('src/lib/admin-order-client.ts');
+  const client = clientHarness('src/components/admin/OrderListClient.tsx', 'OrderListClient', { initialOrders: [order], quoteBases: { quote: { amount: 12000, source: 'receipt' } } }, {
+    'react-hot-toast': { toast: { success() {}, error: message => assert.fail(message) } },
+    '@/lib/admin-order-client': { parseAdminMoney, patchAdminOrder: async (id, body) => { saves.push(body); return { ...order, id, price: body.price }; } },
+  });
+  const event = { stopPropagation() {}, preventDefault() {} };
+  const edit = () => client.render().find(node => node.props['aria-label'] === '見積もりを編集').props.onClick(event);
+  const input = () => client.render().find(node => node.props['aria-label'] === '合計金額');
+  const shows = text => client.render().some(node => node.props.children === text);
+  edit();
+  input().props.onChange({ target: { value: '￥１５，０００円' } });
+  assert.ok(shows('要見積分 +¥3,000'));
+  input().props.onKeyDown({ ...event, key: 'Enter' });
+  assert.equal(saves.length, 0);
+  client.render().find(node => node.type === 'button' && node.props.children === '保存').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(saves, [{ price: 15000, quoteBasis: 12000, previousPrice: null }]);
+  assert.ok(shows('要見積分 +¥3,000'));
+  edit();
+  input().props.onChange({ target: { value: '17,000円' } });
+  assert.ok(shows('要見積分 +¥5,000'));
 });
 const request = body => new Request('http://localhost/api/test', {
   method: 'POST', headers: { 'Content-Type': 'application/json', Origin: new URL(process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://www.sien-official.com').origin }, body: JSON.stringify(body),
