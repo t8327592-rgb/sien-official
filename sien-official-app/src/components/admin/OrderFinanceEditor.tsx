@@ -61,7 +61,7 @@ export function OrderFinanceEditor({ initialOrder, availableOptions }: { initial
   const preview = { extra: Number(extra) || 0, options: options.filter(option => optionIds.includes(option.id)) };
   const adjustedPrice = priceWithAdjustment(order, preview);
 
-  return <section className="space-y-5 p-4 sm:p-6" aria-labelledby="finance-heading">
+  return <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm" aria-labelledby="finance-heading">
     <div className="flex flex-wrap justify-between gap-3 items-start"><div><h2 id="finance-heading" className="text-xl font-bold text-slate-900">確定金額・入金</h2><p className="mt-1 text-sm text-slate-500">見積と確定金額、実際に受け取った金額を分けて管理します。</p></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${order.isTest ? "bg-purple-100 text-purple-800" : "bg-slate-100 text-slate-600"}`}>{order.isTest ? "テスト・集計対象外" : "通常の案件"}</span></div>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {[["見積もり", order.price], ["確定金額", order.confirmedPrice], ["実入金（返金差引）", cash], [remaining !== null && remaining < 0 ? "超過入金" : "未収額", remaining === null ? null : Math.abs(remaining)]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-lg font-bold text-slate-900">{typeof value === "number" ? yen(value) : "未設定"}</p></div>)}
