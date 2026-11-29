@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { accountingParts, accountingDateInput } from "@/lib/admin-finance";
 import { accountingSummary, isRevenue, activePayments, signedCash, percentChange, type AccountingOrder } from "@/lib/order-accounting";
@@ -26,10 +26,12 @@ export function FinanceDashboardClient({
   initialOrders,
   initialExpenses,
   initialTargetSales,
+  children,
 }: {
   initialOrders: Order[];
   initialExpenses: Expense[];
   initialTargetSales: number;
+  children?: ReactNode;
 }) {
   const router = useRouter();
 
@@ -189,6 +191,7 @@ export function FinanceDashboardClient({
         </div>
       </div>
 
+      {children}
       <p className="text-sm text-slate-600 leading-relaxed">売上は確定金額を売上計上日で集計します。入金は実際の入金日で集計し、売上に加算しません。テストは除外、アーカイブは含みます。金額は税込です。</p>
       {missing.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><summary className="cursor-pointer font-bold text-amber-900">売上未計上・保留中の案件：{missing.length}件</summary><ul className="mt-3 space-y-2">{missing.map(o => <li key={o.id}><Link className="underline text-amber-900" href={`/admin/orders/${o.id}`}>{o.companyName || o.clientName}：{o.revenueOnHold ? "計上保留中" : o.status !== "COMPLETED" ? "納品前・売上未計上" : o.confirmedPrice === null ? "金額未確定" : "計上日未入力"}</Link></li>)}</ul></details>}
       <div className="grid sm:grid-cols-3 gap-4">

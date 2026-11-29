@@ -1,96 +1,102 @@
 "use client";
-import Image from "next/image";
 
-import { useState, useEffect, useRef } from "react";
-import { signOut } from "next-auth/react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Menu, X } from "lucide-react";
+import { signOut } from "next-auth/react";
+import { ExternalLink, House, Inbox, LayoutTemplate, LogOut, Settings, Wallet } from "lucide-react";
+import { SITE_ADMIN_GROUPS } from "@/lib/admin-site-navigation";
+
+const orderLinks = [
+  { href: "/admin/orders", label: "依頼一覧" },
+  { href: "/admin/estimates", label: "見積書" },
+];
+const financeLinks = [
+  { href: "/admin/sales", label: "売上サマリー" },
+  { href: "/admin/finance", label: "売上・経費管理" },
+  { href: "/admin/pxstudio", label: "PXstudio" },
+];
+const settingsLinks = [
+  { href: "/admin/settings", label: "システム設定" },
+  { href: "/admin/notifications", label: "通知の配送状況" },
+];
+
+const sections = [
+  { href: "/admin", label: "ホーム", icon: House, paths: ["/admin"] },
+  { href: "/admin/orders", label: "依頼", icon: Inbox, paths: [...orderLinks.map(link => link.href), "/admin/business"], links: orderLinks },
+  { href: "/admin/sales", label: "会計", icon: Wallet, paths: financeLinks.map(link => link.href), links: financeLinks },
+  { href: "/admin/site", label: "サイト運営", icon: LayoutTemplate, paths: ["/admin/site", ...SITE_ADMIN_GROUPS.flatMap(group => group.links.map(link => link.href))] },
+  { href: "/admin/settings", label: "設定", icon: Settings, paths: settingsLinks.map(link => link.href), links: settingsLinks },
+];
+
+function matchesPath(pathname: string, href: string) {
+  return pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
+}
 
 export function AdminSidebar({ pendingOrdersCount }: { pendingOrdersCount: number }) {
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
-
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (!isOpen) return; const close = (e: KeyboardEvent) => { if (e.key === "Escape") { setIsOpen(false); toggleRef.current?.focus(); } }; document.addEventListener("keydown", close); return () => document.removeEventListener("keydown", close); }, [isOpen]);
-
-  const navItems = [
-    { href: "/admin", label: "ダッシュボード" },
-    { href: "/admin/orders", label: "依頼管理", count: pendingOrdersCount },
-    { href: "/admin/estimates", label: "見積書" },
-    { href: "/admin/finance", label: "売上・経費管理" },
-    { href: "/admin/sales", label: "売上ダッシュボード" },
-    { href: "/admin/pxstudio", label: "PXstudio売上" },
-    { href: "/admin/notifications", label: "通知の配送状況" },
-    { href: "/admin/news", label: "お知らせ管理" },
-    { href: "/admin/blog", label: "ブログ管理" },
-    { href: "/admin/portfolio", label: "実績管理" },
-    { href: "/admin/reviews", label: "お客様の声管理" },
-    { href: "/admin/plans", label: "料金プラン管理" },
-    { href: "/admin/settings", label: "設定" },
-  ];
 
   return (
-    <aside className="w-full md:w-64 bg-white md:border-r border-b md:border-b-0 text-slate-600 flex flex-col md:h-full min-h-0 shadow-sm z-50 flex-shrink-0 relative">
-      <div className="h-16 flex items-center justify-between px-6 border-b bg-white relative z-50">
-        <Link href="/" onClick={() => setIsOpen(false)}>
-          <Image width={851} height={200} src="/logo.png" alt="Sien-Official" className="h-8 w-auto object-contain" />
-        </Link>
-        {/* スマホ用ハンバーガーボタン */}
-        <button
-          className="md:hidden p-2 -mr-2 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"
-          onClick={() => setIsOpen(!isOpen)}
-          ref={toggleRef} aria-expanded={isOpen} aria-controls="admin-navigation" aria-label={isOpen ? "管理メニューを閉じる" : "管理メニューを開く"}
-        >
-          {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
-      </div>
+    <aside className="relative z-10 grid shrink-0 grid-cols-[1fr_auto] items-center border-b border-slate-200 bg-white md:flex md:w-52 md:flex-col md:items-stretch md:border-r md:border-b-0">
+      <Link href="/admin" className="flex min-h-12 min-w-0 items-center gap-2.5 px-4 md:min-h-16 md:border-b md:border-slate-100" aria-label="SIEN 管理画面のホーム">
+        <Image width={851} height={200} src="/logo.png" alt="" className="h-6 w-auto shrink-0 object-contain" />
+        <span className="truncate text-xs font-semibold text-slate-600">管理画面</span>
+      </Link>
 
-      {/* PC用ナビゲーション & スマホ用ドロップダウン */}
-      <nav id="admin-navigation" aria-label="管理ナビゲーション" className={`${
-        isOpen ? 'flex absolute top-16 left-0 right-0 bg-white shadow-lg border-b z-40' : 'hidden'
-      } md:flex flex-col flex-1 min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain md:max-h-none p-4 gap-2 md:relative md:top-0 md:shadow-none md:border-b-0 md:bg-transparent`}>
-        {navItems.map((item) => {
-          const isActive = item.href === "/admin"
-            ? pathname === "/admin"
-            : pathname?.startsWith(item.href);
-
+      <nav className="order-last col-span-2 grid grid-cols-5 gap-0.5 px-2 pb-2 md:order-0 md:flex md:flex-col md:gap-1 md:px-3 md:py-4" aria-label="管理メニュー">
+        {sections.map(({ href, label, icon: Icon, paths }) => {
+          const active = paths.some(path => matchesPath(pathname, path));
           return (
             <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setIsOpen(false)}
-              className={`flex items-center justify-between px-4 py-3 md:py-2 rounded-lg font-medium transition-colors ${
-                isActive
-                  ? "bg-orange-50 text-orange-600"
-                  : "text-slate-700 hover:bg-slate-50"
-              }`}
+              key={href}
+              href={href}
+              aria-current={active ? (pathname === href ? "page" : "true") : undefined}
+              className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors min-[360px]:text-xs md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm ${active ? "bg-orange-50 text-orange-800" : "text-slate-700 hover:bg-slate-100"}`}
             >
-              <span>{item.label}</span>
-              {item.count !== undefined && item.count > 0 && (
-                <span className="bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
-                  {item.count}
-                </span>
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span>{label}</span>
+              {href === "/admin/orders" && pendingOrdersCount > 0 && (
+                <>
+                  <span className="sr-only">未対応 {pendingOrdersCount}件</span>
+                  <span aria-hidden="true" className="absolute top-1 right-1 size-1.5 rounded-full bg-orange-600 md:static md:ml-auto md:h-auto md:w-auto md:bg-orange-100 md:px-2 md:text-xs md:text-orange-900">
+                    <span className="hidden md:inline">{pendingOrdersCount}</span>
+                  </span>
+                </>
               )}
             </Link>
           );
         })}
-
-        {/* スマホ時のみログアウトボタンをメニュー内に表示 */}
-        <div className="md:hidden pt-4 mt-2 border-t border-slate-100">
-          <Button onClick={() => void signOut({ callbackUrl: "/login" })} variant="ghost" className="w-full justify-start text-slate-500 hover:text-slate-900 hover:bg-slate-100">
-            ログアウト
-          </Button>
-        </div>
       </nav>
 
-      {/* PC時のみログアウトボタンを最下部に表示 */}
-      <div className="hidden md:block p-4 border-t mt-auto">
-        <Button onClick={() => void signOut({ callbackUrl: "/login" })} variant="ghost" className="w-full justify-start text-slate-500 hover:text-slate-900 hover:bg-slate-100">
-          ログアウト
-        </Button>
+      <div className="flex items-center gap-1 pr-2 md:mt-auto md:flex-col md:items-stretch md:border-t md:border-slate-100 md:p-3">
+        <Link href="/" target="_blank" rel="noopener noreferrer" aria-label="公開ページを新しいタブで表示" className="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-lg text-sm text-slate-600 hover:bg-slate-100 md:justify-start md:px-3">
+          <ExternalLink aria-hidden="true" className="size-4" />
+          <span className="hidden md:inline">公開ページ</span>
+        </Link>
+        <button type="button" aria-label="ログアウト" onClick={() => void signOut({ callbackUrl: "/login" })} className="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-lg text-sm text-slate-600 hover:bg-slate-100 md:justify-start md:px-3">
+          <LogOut aria-hidden="true" className="size-4" />
+          <span className="hidden md:inline">ログアウト</span>
+        </button>
       </div>
     </aside>
+  );
+}
+
+export function AdminSectionNav() {
+  const pathname = usePathname();
+  const section = sections.find(({ paths }) => paths.some(path => matchesPath(pathname, path)));
+  if (!section?.links) return null;
+
+  return (
+    <nav aria-label={`${section.label}メニュー`} className="mb-5 flex flex-wrap gap-x-4 border-b border-slate-200 sm:gap-x-6">
+      {section.links.map(({ href, label }) => {
+        const active = matchesPath(pathname, href) || (href === "/admin/orders" && matchesPath(pathname, "/admin/business"));
+        return (
+          <Link key={href} href={href} aria-current={active ? (pathname === href ? "page" : "true") : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-semibold ${active ? "border-orange-600 text-orange-800" : "border-transparent text-slate-600 hover:text-slate-950"}`}>
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
