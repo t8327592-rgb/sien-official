@@ -1,460 +1,377 @@
 "use client";
-import type { OrderRecord } from "@/lib/admin-types";
-import { ADMIN_PAYMENT_OPTIONS, normalizePaymentMethod } from "@/lib/order-payment";
-import { ORDER_STATUS_LABELS as STATUS_LABELS, ORDER_STATUS_COLORS as STATUS_COLORS, ORDER_STATUS_OPTIONS, normalizeOrderStatus } from "@/lib/order-status";
-import type { OrderSale } from "@/lib/admin-order-sales";
-import { OrderSaleNote } from "@/components/admin/OrderSaleNote";
 
-import { useState, useRef, type ReactNode } from "react";
+import { Tabs } from "@base-ui/react/tabs";
+import type { OrderTrack, PaymentRecord } from "@prisma/client";
+import { ArrowLeft, ArrowRight, Copy, Edit2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { parseAdminMoney, patchAdminOrder, syncAdminDeadline } from "@/lib/admin-order-client";
-import { Copy, Edit2, ExternalLink } from "lucide-react";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { toast } from "react-hot-toast";
+import { copyOrderText, OrderAssetLink } from "@/components/admin/OrderAssetLink";
+import { OrderFinanceEditor } from "@/components/admin/OrderFinanceEditor";
+import { OrderSaleNote } from "@/components/admin/OrderSaleNote";
+import { OrderTracksEditor } from "@/components/admin/OrderTracksEditor";
+import { parseAdminMoney, patchAdminOrder, syncAdminDeadline } from "@/lib/admin-order-client";
+import { confirmedDeadline, matchesOrderDue } from "@/lib/admin-order-filters";
+import type { OrderSale } from "@/lib/admin-order-sales";
+import type { BrowserRecord, OrderRecord } from "@/lib/admin-types";
+import { orderPaymentTotals } from "@/lib/order-accounting";
+import { ADMIN_PAYMENT_OPTIONS, normalizePaymentMethod } from "@/lib/order-payment";
+import { REFERENCE_FIDELITY_OPTIONS } from "@/lib/order-reference";
+import type { RevenueOption } from "@/lib/order-revenue";
+import { normalizeOrderStatus, ORDER_STATUS_LABELS, ORDER_STATUS_OPTIONS } from "@/lib/order-status";
 
-type Order = OrderRecord;
-type AudioTrack = { position: number; songTitle: string; materialsUrl: string; referenceUrl: string };
-type TextField = { [K in keyof Order]: Order[K] extends string | null ? K : never }[keyof Order]; // 簡易的な型定義
-const editableLabels: Partial<Record<keyof Order, string>> = {
-  status: "ステータス",
-  deadline: "納期",
-  paymentMethod: "お支払い方法",
-  basePrice: "基本料金",
-  optionPrice: "オプション料金",
-  discordId: "Discord ID",
+type FinanceOrder = OrderRecord & { payments: BrowserRecord<PaymentRecord>[] };
+type TextField = "companyName" | "songTitle" | "vocalKey" | "genre" | "lyricsStatus" | "vocalGuideStatus" | "options" | "message";
+const quickLabels = {
+  status: "ステータス", deadline: "納期", paymentMethod: "お支払い方法",
+  basePrice: "基本料金", optionPrice: "オプション料金", discordId: "Discord ID",
 };
+type QuickField = keyof typeof quickLabels;
+const sections = [["overview", "概要"], ["production", "制作・納品"], ["intake", "連絡・受付"], ["finance", "見積・入金"]] as const;
+const services: Record<string, string> = {
+  MIX: "MIX・マスタリング", ORIGINAL: "オリジナル楽曲制作", GUIDE: "ボーカルガイド作成", BUSINESS: "法人のお問い合わせ",
+};
+const statusColors: Record<string, string> = {
+  PENDING: "border-orange-200 bg-orange-50 text-orange-900", ESTIMATING: "border-amber-200 bg-amber-50 text-amber-900",
+  WAITING_PAYMENT: "border-sky-200 bg-sky-50 text-sky-900", WORKING: "border-blue-200 bg-blue-50 text-blue-900",
+  COMPLETED: "border-green-200 bg-green-50 text-green-900", CANCELED: "border-stone-200 bg-stone-100 text-stone-800",
+};
+const card = "min-w-0 rounded-xl border border-stone-200 bg-white p-4 sm:p-5";
+const heading = "text-base font-bold text-stone-900 sm:text-lg";
+const label = "text-[13px] font-medium text-stone-600";
+const button = "inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-50 disabled:opacity-60";
+const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-orange-700 px-4 text-sm font-semibold text-white hover:bg-orange-800 disabled:opacity-60";
+const input = "min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-base text-stone-900 focus-visible:outline-2 focus-visible:outline-orange-700";
+const yen = (amount: number | null) => amount === null ? "未設定" : amount.toLocaleString("ja-JP") + "円";
+const dateTime = (date: Date | string) => new Date(date).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
 
-export function OrderDetailEditor({ initialOrder, sale, audioTracks = [], children }: { initialOrder: Order; sale?: OrderSale; audioTracks?: AudioTrack[]; children?: ReactNode }) {
+function Field({ name, children }: { name: string; children: ReactNode }) {
+  return <div className="min-w-0">
+    <dt className={label}>{name}</dt>
+    <dd className="mt-1 min-w-0 wrap-anywhere text-sm text-stone-900">{children}</dd>
+  </div>;
+}
+
+export function OrderDetailEditor({ initialOrder, tracks, sale, availableOptions, backHref, today, businessBudget, businessIntake, businessManagement }: {
+  initialOrder: FinanceOrder;
+  tracks: BrowserRecord<OrderTrack>[];
+  sale?: OrderSale;
+  availableOptions: RevenueOption[];
+  backHref: string;
+  today: string;
+  businessBudget?: string | null;
+  businessIntake?: ReactNode;
+  businessManagement?: ReactNode;
+}) {
   const router = useRouter();
-  const [savedOrder, setSavedOrder] = useState<Order | null>(null);
-  const order = savedOrder && new Date(savedOrder.updatedAt).getTime() >= new Date(initialOrder.updatedAt).getTime() ? savedOrder : initialOrder;
-  const [editingField, setEditingField] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState<string>("");
-  const savingRef = useRef(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [tab, setTab] = useState("overview");
+  const [savedOrder, setSavedOrder] = useState<OrderRecord>(initialOrder);
+  const [paymentSnapshot, setPaymentSnapshot] = useState(initialOrder);
+  const order = new Date(savedOrder.updatedAt).getTime() > new Date(initialOrder.updatedAt).getTime() ? savedOrder : initialOrder;
+  const payments = paymentSnapshot.financeVersion > initialOrder.financeVersion ? paymentSnapshot.payments : initialOrder.payments;
+  const financeOrder = { ...order, payments };
+  const [edit, setEdit] = useState<{ field: QuickField; value: string; error?: string } | null>(null);
+  const [draft, setDraft] = useState<Partial<OrderRecord> | null>(null);
+  const [draftError, setDraftError] = useState("");
+  const [showMessage, setShowMessage] = useState(false);
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const tabList = useRef<HTMLDivElement>(null);
 
-  // ハイブリッド型のための全体編集モード状態
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [bulkEditData, setBulkEditData] = useState<Partial<Order>>({});
+  const consultation = order.planId === "無料相談";
+  const business = order.customerType === "BUSINESS";
+  const requestTitle = consultation ? "無料相談" : business ? "法人のお問い合わせ" : "曲名未設定";
+  const original = order.serviceType === "ORIGINAL";
+  const hasVocalKey = order.serviceType === "MIX" || order.serviceType === "GUIDE";
+  const hasTracks = tracks.length > 0;
+  const showAssets = hasTracks || order.songTitle || order.materialsUrl || order.referenceUrl || (!business && !consultation);
+  const completed = tracks.filter(track => track.status === "COMPLETED").length;
+  const deliveryDate = confirmedDeadline(order.deadline);
+  const overdue = matchesOrderDue(order, "overdue", today);
+  const dueToday = matchesOrderDue(order, "today", today);
+  const { cash, remaining, hasPayments } = orderPaymentTotals(financeOrder);
+  const paymentSummary = remaining === null
+    ? (hasPayments ? "実入金 " + yen(cash) : "入金記録なし")
+    : remaining > 0 ? "未収 " + yen(remaining)
+    : remaining < 0 ? "超過 " + yen(-remaining) : "精算済み";
+  const contactMethod = order.contactMethod === "EMAIL" ? "メール" : order.contactMethod;
+  const message = order.message || "";
+  const messagePreview = message.split("\n").slice(0, 5).join("\n").slice(0, 240);
+  const paymentMethod = order.paymentMethod ? normalizePaymentMethod(order.paymentMethod) : "";
+  const paymentOptions = paymentMethod && !ADMIN_PAYMENT_OPTIONS.some(option => option.value === paymentMethod)
+    ? [...ADMIN_PAYMENT_OPTIONS, { value: paymentMethod, label: paymentMethod + "（現在の値）" }]
+    : ADMIN_PAYMENT_OPTIONS;
+  const estimateUrl = "/admin/estimates/new?" + new URLSearchParams({ orders: order.id });
 
-  const handleCopyText = async (text: string | null) => {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("コピーしました");
-    } catch {
-      toast.error("コピーできませんでした。表示されているテキストを選択してコピーしてください。");
-    }
-  };
-
-  const handleCopyEmail = () => void handleCopyText(order.clientEmail);
-
-  const renderAudioUrl = (label: string, url: string | null, emptyText: string) => {
-    const href = url?.trim();
-    const canOpen = href && URL.canParse(href) && ["http:", "https:"].includes(new URL(href).protocol);
-    return <div className="min-w-0">
-      <p className="text-xs font-semibold text-stone-600">{label}</p>
-      <p className="mt-1 text-sm wrap-anywhere text-stone-800">{url || <span className="text-stone-500">{emptyText}</span>}</p>
-      {url && <div className="mt-2 flex flex-wrap gap-2">
-        {canOpen && <a aria-label={`${label}を開く`} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-orange-50 px-3 text-xs font-bold text-orange-800 hover:bg-orange-100"><ExternalLink aria-hidden="true" className="size-3.5" />開く</a>}
-        <button type="button" aria-label={`${label}をコピー`} onClick={() => void handleCopyText(url)} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-stone-200 px-3 text-xs font-bold text-stone-700 hover:bg-stone-50"><Copy aria-hidden="true" className="size-3.5" />コピー</button>
-      </div>}
-    </div>;
-  };
-
-  const renderTwitterLink = (twitterId: string | null) => {
-    if (!twitterId) return <span className="text-slate-400">未設定</span>;
-    const url = twitterId.startsWith('@') ? `https://x.com/${twitterId.slice(1)}` : `https://x.com/${twitterId}`;
-    return (
-      <a href={url} target="_blank" rel="noreferrer" className="text-blue-600 hover:text-blue-700 underline underline-offset-2">
-        {twitterId}
-      </a>
-    );
-  };
-
-  const startEditing = (field: string, initialVal: unknown) => {
-    if (savingRef.current) return;
-    setEditingField(field);
-    const value = initialVal === null || initialVal === undefined ? "" : String(initialVal);
-    setEditValue(field === "status" ? normalizeOrderStatus(value) : field === "paymentMethod" ? normalizePaymentMethod(value) : value);
+  const openTab = (value: string) => {
+    setTab(value);
+    requestAnimationFrame(() => {
+      const selected = tabList.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!selected) return;
+      selected.focus({ preventScroll: true });
+      selected.scrollIntoView({ block: window.innerHeight - selected.getBoundingClientRect().bottom < 320 ? "start" : "nearest", inline: "nearest" });
+    });
   };
 
   const saveEdit = async () => {
-    if (!editingField || savingRef.current) return;
-    const field = editingField;
-    if (field === "status" && editValue === "COMPLETED" && order.trackCount > 1 && order.status !== "COMPLETED" && !window.confirm(`全${order.trackCount}曲を納品済みにしますか？`)) return;
-    savingRef.current = true;
-    setIsSaving(true);
+    if (!edit || saving.current) return;
+    const { field, value } = edit;
+    if (field === "status" && value === "COMPLETED" && hasTracks && order.status !== "COMPLETED" && !window.confirm("全" + tracks.length + "曲を納品済みにしますか？")) return;
+    saving.current = true;
+    setBusy(true);
     try {
-      const value = ["basePrice", "optionPrice"].includes(field) ? parseAdminMoney(editValue) : editValue.trim() || null;
-      setSavedOrder(await patchAdminOrder(order.id, { [field]: value }));
+      const parsed = field === "basePrice" || field === "optionPrice" ? parseAdminMoney(value) : value.trim() || null;
+      setSavedOrder(await patchAdminOrder(order.id, { [field]: parsed }));
       router.refresh();
-      setEditingField(null);
+      setEdit(null);
       toast.success("保存しました");
-      if (field === "deadline" && typeof value === "string") {
-        try { toast.success(await syncAdminDeadline(order.id, value)); }
+      if (field === "deadline" && typeof parsed === "string") {
+        try { toast.success(await syncAdminDeadline(order.id, parsed)); }
         catch (error) { toast.error(error instanceof Error ? error.message : "納期は保存しましたが、カレンダー同期に失敗しました"); }
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存に失敗しました");
+      setEdit({ field, value, error: error instanceof Error ? error.message : "保存に失敗しました" });
     } finally {
-      savingRef.current = false;
-      setIsSaving(false);
+      saving.current = false;
+      setBusy(false);
     }
   };
 
-  const handleBulkSave = async () => {
-    if (savingRef.current) return;
-    if (bulkEditData.status === "COMPLETED" && order.trackCount > 1 && order.status !== "COMPLETED" && !window.confirm(`全${order.trackCount}曲を納品済みにしますか？`)) return;
-    savingRef.current = true;
-    setIsSaving(true);
+  const saveDraft = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!draft || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setDraftError("");
     try {
-      setSavedOrder(await patchAdminOrder(order.id, bulkEditData));
+      setSavedOrder(await patchAdminOrder(order.id, draft));
       router.refresh();
+      setDraft(null);
       toast.success("保存しました");
-      setIsEditMode(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存に失敗しました");
+      setDraftError(error instanceof Error ? error.message : "保存に失敗しました");
     } finally {
-      savingRef.current = false;
-      setIsSaving(false);
+      saving.current = false;
+      setBusy(false);
     }
   };
 
-  const cancelBulkEdit = () => {
-    setBulkEditData({});
-    setIsEditMode(false);
+  const quickEdit = (field: QuickField, display: ReactNode, type = "text", options?: readonly { value: string; label: string }[]) => {
+    const name = quickLabels[field];
+    if (edit?.field !== field) {
+      return <button type="button" disabled={busy} aria-label={name + "を編集"} aria-describedby={"value-" + field} className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-md text-left hover:bg-orange-50" onClick={() => {
+        const value = field === "status" ? normalizeOrderStatus(order.status) : field === "paymentMethod" ? paymentMethod : field === "deadline" ? confirmedDeadline(order.deadline) : order[field];
+        setEdit({ field, value: String(value ?? "") });
+      }}>
+        <span id={"value-" + field} className="min-w-0 wrap-anywhere">{display}</span>
+        <Edit2 aria-hidden="true" className="size-3.5 shrink-0 text-stone-600 group-hover:text-orange-800" />
+      </button>;
+    }
+    const controlProps = {
+      "aria-label": name, disabled: busy, autoFocus: true, value: edit.value, className: input,
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setEdit({ field, value: event.target.value }),
+    };
+    return <form className="space-y-2" onSubmit={event => { event.preventDefault(); void saveEdit(); }}
+      onKeyDown={event => { if (event.key === "Escape" && !saving.current) setEdit(null); }}>
+      {options ? <select {...controlProps}>
+        {field !== "status" && <option value="">未設定</option>}
+        {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select> : <input type={type} {...controlProps} />}
+      <div className="flex flex-wrap gap-1.5">
+        <button type="submit" className={primary} disabled={busy}>保存</button>
+        <button type="button" className={button} disabled={busy} onClick={() => setEdit(null)}>取消</button>
+      </div>
+      {edit.error && <p role="alert" className="text-sm text-red-800">{edit.error}</p>}
+    </form>;
   };
 
-  const renderEditable = (field: keyof Order, displayValue: React.ReactNode, type: 'text' | 'number' | 'textarea' | 'select' | 'date' = 'text', options?: {value: string, label: string}[], placeholder: string = "未設定") => {
-    const label = editableLabels[field] || field;
-    if (editingField === field) {
-      return (
-        <div className="flex w-full flex-wrap items-start gap-2">
-          {type === 'textarea' ? (
-            <textarea aria-label={label} id={`quick-${field}`}
-              autoFocus disabled={isSaving}
-              value={editValue}
-              onChange={e => setEditValue(e.target.value)}
-              className="w-full border border-slate-300 rounded p-2 text-sm outline-none focus:ring-2 focus:ring-orange-500 min-h-[120px]"
-              placeholder={placeholder}
-            />
-          ) : type === 'select' ? (
-            <select aria-label={label} id={`quick-${field}`}
-              autoFocus disabled={isSaving}
-              value={editValue}
-              onChange={e => {
-                setEditValue(e.target.value);
-              }}
-              className="min-h-9 min-w-0 flex-1 basis-28 rounded border border-slate-300 p-1.5 text-sm outline-none focus:ring-2 focus:ring-orange-500"
-            >
-              {field !== "status" && <option value="">未設定</option>}
-              {options?.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-            </select>
-          ) : (
-            <input aria-label={label} id={`quick-${field}`}
-              type={type}
-              autoFocus disabled={isSaving}
-              value={editValue}
-              onChange={e => setEditValue(e.target.value)}
-              onKeyDown={e => { if(e.key === 'Enter') { e.preventDefault(); void saveEdit(); } if(e.key === 'Escape' && !savingRef.current) setEditingField(null); }}
-              onClick={e => {
-                if (type === 'date') {
-                  try {
-                    if ('showPicker' in HTMLInputElement.prototype) {
-                      (e.target as HTMLInputElement).showPicker();
-                    }
-                  } catch {}
-                }
-              }}
-              placeholder={placeholder}
-              className="min-h-9 min-w-0 flex-1 basis-28 rounded border border-slate-300 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-orange-500"
-            />
-          )}
-          <div className="flex shrink-0 gap-1">
-            <button type="button" disabled={isSaving} onClick={saveEdit} className="min-h-9 rounded bg-orange-700 px-2 text-xs font-bold text-white hover:bg-orange-800">{isSaving ? "保存中…" : "保存"}</button>
-            <button type="button" disabled={isSaving} onClick={() => setEditingField(null)} className="min-h-9 rounded bg-stone-100 px-2 text-xs font-bold text-stone-700 hover:bg-stone-200">取消</button>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <button type="button" disabled={isSaving} aria-label={`${label}を編集`} aria-describedby={`quick-value-${field}`} onClick={() => startEditing(field, order[field])}
-        className="group flex min-h-9 w-full items-center justify-between gap-2 rounded-md pr-1 text-left transition-colors hover:bg-orange-50 disabled:cursor-not-allowed"
-      >
-        <span id={`quick-value-${field}`} className="min-w-0 flex-1 wrap-anywhere">{displayValue}</span>
-        <Edit2 aria-hidden="true" className="size-3.5 shrink-0 text-stone-500 group-hover:text-orange-800" />
-      </button>
-    );
+  const draftField = (field: TextField, name: string, multiline = false) => {
+    const props = {
+      "aria-label": name, disabled: busy, className: input,
+      value: draft?.[field] ?? order[field] ?? "",
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(current => ({ ...current, [field]: event.target.value })),
+    };
+    if (!draft) return order[field] || "未設定";
+    return multiline ? <textarea {...props} rows={field === "message" ? 6 : 2} /> : <input {...props} />;
   };
 
-  const renderHybridField = (field: TextField, label: string, type: 'text' | 'textarea' | 'select' = 'text', options?: {value: string, label: string}[]) => {
-    const value = isEditMode && bulkEditData[field] !== undefined ? bulkEditData[field] : order[field];
+  return <div className="mx-auto max-w-[72rem] space-y-3 pb-10 sm:space-y-4">
+    <Link href={backHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-stone-700 hover:text-orange-800">
+      <ArrowLeft aria-hidden="true" className="size-4" />依頼一覧へ戻る
+    </Link>
 
-    if (!isEditMode) {
-      let displayVal = value;
-      if (type === 'select' && options) {
-        displayVal = options.find(o => o.value === value)?.label || value;
-      }
-      return <span className={`font-medium ${displayVal ? 'text-slate-800' : 'text-slate-400'}`}>{displayVal || "未設定"}</span>;
-    }
-
-    if (type === 'textarea') {
-      return (
-        <textarea disabled={isSaving} aria-label={label} id={`detail-${field}`}
-          value={value || ""}
-          onChange={e => setBulkEditData(prev => ({...prev, [field]: e.target.value}))}
-          className="w-full border border-slate-300 rounded p-2 text-sm outline-none focus:ring-2 focus:ring-orange-500 min-h-[80px]"
-        />
-      );
-    }
-
-    if (type === 'select') {
-      return (
-        <select disabled={isSaving} aria-label={label} id={`detail-${field}`}
-          value={value || ""}
-          onChange={e => setBulkEditData(prev => ({...prev, [field]: e.target.value}))}
-          className="w-full border border-slate-300 rounded p-1.5 text-sm outline-none focus:ring-2 focus:ring-orange-500"
-        >
-          <option value="">未設定</option>
-          {options?.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-        </select>
-      );
-    }
-
-    return (
-      <input disabled={isSaving} aria-label={label} id={`detail-${field}`}
-        type="text"
-        value={value || ""}
-        onChange={e => setBulkEditData(prev => ({...prev, [field]: e.target.value}))}
-        className="w-full border border-slate-300 rounded px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-orange-500"
-      />
-    );
-  };
-
-  return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-4 shadow-xs sm:px-5">
+    <header className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 id="order-overview-heading" className="min-w-0 text-xl font-bold wrap-anywhere text-stone-900 sm:text-2xl">{order.songTitle || "曲名未設定"}</h2>
-            {order.trackCount > 1 && <span className="text-sm font-semibold text-orange-800">全{order.trackCount}曲</span>}
-          </div>
-          <p className="mt-1 text-sm font-medium wrap-anywhere text-stone-600">{order.companyName || order.clientName || "依頼者名未設定"}</p>
+          <h1 className="text-[22px] leading-tight font-bold wrap-anywhere text-stone-900 sm:text-2xl">{order.songTitle || requestTitle}{hasTracks && <span className="ml-2 inline-block text-sm text-orange-800">全{tracks.length}曲</span>}</h1>
+          <p className="mt-1.5 text-sm wrap-anywhere text-stone-700">{order.companyName || order.clientName} <span aria-hidden="true">·</span> {services[order.serviceType] || order.serviceType}</p>
         </div>
-        <div className="flex flex-wrap gap-2 sm:justify-end">
-          {isEditMode ? (
-            <>
-              <button disabled={isSaving} onClick={cancelBulkEdit} className="px-4 py-2 text-sm font-bold text-slate-500 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">キャンセル</button>
-              <button disabled={isSaving} onClick={handleBulkSave} className="px-4 py-2 text-sm font-bold text-white bg-slate-800 rounded-lg hover:bg-slate-700 shadow-sm">保存して閲覧モードに戻る</button>
-            </>
-          ) : (
-            <button onClick={() => { setBulkEditData({}); setIsEditMode(true); }} className="px-4 py-2 text-sm font-bold text-slate-700 bg-white border border-slate-200 shadow-sm rounded-lg hover:bg-slate-50 flex items-center gap-2">
-              <Edit2 className="w-4 h-4" />
-              詳細情報を編集する
-            </button>
-          )}
+        {order.status === "ESTIMATING" ? <Link href={estimateUrl} className={primary}>見積書を作成</Link>
+          : order.status === "WAITING_PAYMENT" ? <button type="button" className={primary} onClick={() => openTab("finance")}>入金を確認<ArrowRight aria-hidden="true" className="size-4" /></button>
+          : order.status === "WORKING" ? <button type="button" className={primary} onClick={() => openTab("production")}>制作・納品を開く<ArrowRight aria-hidden="true" className="size-4" /></button>
+          : order.status === "PENDING" && <button type="button" className={primary} onClick={() => openTab("intake")}>連絡先を確認<ArrowRight aria-hidden="true" className="size-4" /></button>}
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <div className="min-w-0 rounded-lg bg-stone-50 px-2.5 py-2 sm:px-3">
+          <p className={label}>進捗</p>
+          {quickEdit("status", <span className={"inline-block rounded-full border px-2 py-0.5 text-sm font-bold " + (statusColors[normalizeOrderStatus(order.status)] || statusColors.CANCELED)}>{ORDER_STATUS_LABELS[order.status] || order.status}</span>, "text", ORDER_STATUS_OPTIONS)}
+          {hasTracks && <p className="text-[13px] font-medium text-stone-700">納品 {completed} / {tracks.length}曲</p>}
         </div>
-      </header>
-
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        <div className="bg-white border rounded-2xl shadow-sm overflow-hidden md:col-start-1 md:row-start-1">
-          <div className="bg-slate-50/50 px-5 py-3 border-b flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-600 flex items-center gap-1.5">
-              基本情報
-            </h2>
-          </div>
-          <div className="p-4 grid grid-cols-2 gap-3 sm:px-5">
-            {order.customerType === "BUSINESS" && <div className="col-span-2"><p className="text-[11px] font-bold text-slate-400 mb-1">会社名</p>{renderHybridField('companyName', '会社名')}</div>}
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">{order.customerType === "BUSINESS" ? "ご担当者名" : "お名前"}</p>
-              <span className="font-bold text-slate-800">{order.clientName}</span>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1 flex items-center justify-between">
-                メールアドレス
-                <button onClick={handleCopyEmail} className="text-slate-400 hover:text-slate-600 p-0.5 rounded" title="コピー">
-                  <Copy className="w-3 h-3" />
-                </button>
-              </p>
-              <span className="text-sm font-medium text-slate-700 break-all">{order.clientEmail}</span>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">X (Twitter)</p>
-              {renderTwitterLink(order.twitterId)}
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1 flex items-center justify-between">
-                Discord ID
-                {order.discordId && (
-                  <button onClick={() => handleCopyText(order.discordId)} className="text-slate-400 hover:text-slate-600 p-0.5 rounded" title="コピー">
-                    <Copy className="w-3 h-3" />
-                  </button>
-                )}
-              </p>
-              {renderEditable('discordId', <span className="font-bold text-slate-800">{order.discordId || <span className="text-slate-400 font-normal">未設定</span>}</span>)}
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">顧客ステータス</p>
-              {order.isRepeater ? (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">リピーター</span>
-              ) : (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">新規</span>
-              )}
-            </div>
-            <div>
-              <p className="text-[11px] font-bold text-slate-400 mb-1">希望する連絡手段</p>
-              <span className="font-bold text-slate-800">{order.contactMethod === "EMAIL" ? "メール" : order.contactMethod || <span className="text-slate-400 font-normal">未設定</span>}</span>
-            </div>
-            <div className="col-span-2 grid grid-cols-2 gap-4 border-t border-slate-100 pt-3 mt-1">
-              <div>
-                <p className="text-[11px] font-bold text-slate-400 mb-1">受付日時 (作成日時)</p>
-                <span className="text-xs font-medium text-slate-600">
-                  {order.createdAt ? new Date(order.createdAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : <span className="text-slate-400">不明</span>}
-                </span>
-              </div>
-              <div>
-                <p className="text-[11px] font-bold text-slate-400 mb-1">最終更新日時</p>
-                <span className="text-xs font-medium text-slate-600">
-                  {order.updatedAt ? new Date(order.updatedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : <span className="text-slate-400">不明</span>}
-                </span>
-              </div>
-            </div>
-          </div>
+        <div className="min-w-0 rounded-lg bg-stone-50 px-2.5 py-2 sm:px-3">
+          <p className={label}>納期</p>
+          {quickEdit("deadline", <strong className="text-sm text-stone-900 sm:text-base">{deliveryDate?.replaceAll("-", "/") || order.deadline || "未定"}</strong>, "date")}
+          {overdue || dueToday ? <p className="text-[13px] font-bold text-red-800">{overdue ? "納期超過" : "本日が納期"}</p>
+            : order.deadline && !deliveryDate && <p className="text-[13px] text-stone-700">希望・日付要確認</p>}
         </div>
-
-        <div className="bg-white border rounded-2xl shadow-sm overflow-hidden md:col-start-1 md:row-start-2">
-          <div className="bg-slate-50/50 px-5 py-3 border-b flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-              ご依頼内容・楽曲情報
-            </h2>
-          </div>
-          <div className="p-4 sm:px-5 grid grid-cols-1 gap-3">
-            <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-              <span className="text-[11px] font-bold text-slate-500 mt-1">サービス種別</span>
-              <span className="font-medium text-slate-800">
-                {order.serviceType === "MIX" ? "MIX・マスタリング" : order.serviceType === "ORIGINAL" ? "オリジナル楽曲制作" : order.serviceType === "GUIDE" ? "ボーカルガイド作成" : order.serviceType === "BUSINESS" ? "法人のお問い合わせ" : order.serviceType}
-              </span>
-            </div>
-            <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-              <span className="text-[11px] font-bold text-slate-500 mt-1">プラン名</span>
-              <span className="font-medium text-slate-800">
-                {order.planId || <span className="text-slate-400">指定なし</span>}
-              </span>
-            </div>
-            <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-              <span className="text-[11px] font-bold text-slate-500 mt-1">曲名</span>
-              {renderHybridField('songTitle', '曲名')}
-            </div>
-            <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-              <span className="text-[11px] font-bold text-slate-500 mt-1">歌唱キー</span>
-              {renderHybridField('vocalKey', '歌唱キー')}
-            </div>
-
-            {order.serviceType === "ORIGINAL" && (
-              <>
-                <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-                  <span className="text-[11px] font-bold text-slate-500 mt-1">希望ジャンル</span>
-                  {renderHybridField('genre', '希望ジャンル')}
-                </div>
-                <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-                  <span className="text-[11px] font-bold text-slate-500 mt-1">作詞の有無</span>
-                  {renderHybridField('lyricsStatus', '作詞の有無')}
-                </div>
-                <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start border-b border-slate-100 pb-2">
-                  <span className="text-[11px] font-bold text-slate-500 mt-1">仮歌の有無</span>
-                  {renderHybridField('vocalGuideStatus', '仮歌の有無')}
-                </div>
-              </>
-            )}
-
-            <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start">
-              <span className="text-[11px] font-bold text-slate-500 mt-1">オプション</span>
-              {renderHybridField('options', 'オプション', 'textarea')}
-            </div>
-            {order.activityPurpose && <div className="grid grid-cols-[100px_minmax(0,1fr)] items-start">
-              <span className="mt-1 text-[11px] font-bold text-slate-500">活動用途</span>
-              <span className="font-medium wrap-anywhere text-slate-800">{order.activityPurpose}</span>
-            </div>}
-            <div className="space-y-1 border-t border-slate-100 pt-3">
-              <h3 className="text-xs font-bold text-slate-600">ご要望・メッセージ</h3>
-              {isEditMode ? (
-                renderHybridField('message', 'ご要望・メッセージ', 'textarea')
-              ) : (
-                <div className="text-sm whitespace-pre-wrap wrap-anywhere leading-relaxed text-slate-700">
-                  {order.message || <span className="text-slate-400">メッセージはありません</span>}
-                </div>
-              )}
-            </div>
-          </div>
+        <div className="min-w-0 rounded-lg bg-stone-50 px-2.5 py-2 sm:px-3">
+          <p className={label}>{order.confirmedPrice === null ? "見積額" : "確定金額"}</p>
+          <p className="flex min-h-11 items-center text-base font-bold wrap-anywhere text-stone-900 tabular-nums sm:text-lg">{yen(order.confirmedPrice ?? order.price)}</p>
         </div>
-
-        <div className="space-y-4 md:col-start-2 md:row-span-2 md:row-start-1">
-          <section aria-labelledby="order-audio-heading" className="overflow-hidden rounded-2xl border bg-white shadow-sm">
-            <h2 id="order-audio-heading" className="border-b bg-slate-50/50 px-5 py-3 text-sm font-bold text-slate-700">音源・参考URL</h2>
-            <div className="space-y-4 p-4 sm:px-5">
-              {audioTracks.length ? audioTracks.map(track => <div key={track.position} className="space-y-3 border-b border-stone-100 pb-3 last:border-0 last:pb-0">
-                <h3 className="text-sm font-bold text-stone-800">{track.position}. {track.songTitle}</h3>
-                {renderAudioUrl(`${track.position}曲目の素材提出URL`, track.materialsUrl, "未提出")}
-                {renderAudioUrl(`${track.position}曲目の参考曲URL`, track.referenceUrl, "なし")}
-              </div>) : <>
-                {renderAudioUrl("素材提出URL", order.materialsUrl, "未提出")}
-                {renderAudioUrl("参考曲URL", order.referenceUrl, "なし")}
-              </>}
-              <div className="border-t border-stone-100 pt-3 text-sm">
-                <p className="mb-1 text-xs font-semibold text-stone-600">リファレンス再現度</p>
-                <span className="font-medium text-slate-800">
-                  {order.referenceFidelity === "1" && "1. お任せ"}
-                  {order.referenceFidelity === "2" && "2. 参考にしつつお任せ"}
-                  {order.referenceFidelity === "3" && "3. 完全準拠"}
-                  {!order.referenceFidelity && <span className="text-slate-400">未設定</span>}
-                </span>
-              </div>
-            </div>
-          </section>
-          <section aria-labelledby="order-payment-heading" className="rounded-2xl border bg-white px-5 py-3 shadow-sm">
-            <h2 id="order-payment-heading" className="text-sm font-bold text-slate-700">お支払い方法</h2>
-            {renderEditable('paymentMethod',
-              <span className="font-bold text-slate-800">{order.paymentMethod ? normalizePaymentMethod(order.paymentMethod) : <span className="text-slate-400 font-normal">未設定</span>}</span>,
-              'select',
-              order.paymentMethod && !ADMIN_PAYMENT_OPTIONS.some(option => option.value === normalizePaymentMethod(order.paymentMethod!))
-                ? [...ADMIN_PAYMENT_OPTIONS, { value: order.paymentMethod, label: `${order.paymentMethod}（現在の値）` }]
-                : ADMIN_PAYMENT_OPTIONS
-            )}
-          </section>
+        <div className="min-w-0 rounded-lg bg-stone-50 px-2.5 py-2 sm:px-3">
+          <p className={label}>入金状況</p>
+          <p className="flex min-h-11 items-center text-sm font-bold wrap-anywhere text-stone-900 tabular-nums sm:text-base">{paymentSummary}</p>
         </div>
       </div>
+      {(order.isTest || order.revenueOnHold || order.isArchived) && <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+        {order.isTest && <span className="rounded-md bg-purple-50 px-2 py-1 text-purple-900">テスト・集計対象外</span>}
+        {order.revenueOnHold && <span className="rounded-md bg-amber-50 px-2 py-1 text-amber-900">売上計上保留</span>}
+        {order.isArchived && <span className="rounded-md bg-stone-100 px-2 py-1 text-stone-700">アーカイブ</span>}
+      </div>}
+    </header>
 
-      <section aria-labelledby="order-management-heading" className="space-y-3 rounded-2xl border bg-white px-5 py-4 shadow-sm">
-        <h2 id="order-management-heading" className="text-sm font-bold text-slate-700">進捗・料金内訳</h2>
-        <div role="group" aria-label="ステータス・納期・料金内訳" className="grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-stone-600">ステータス</p>
-            {renderEditable('status',
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold ${STATUS_COLORS[normalizeOrderStatus(order.status)] || "bg-slate-100 text-slate-700"}`}>
-                {STATUS_LABELS[order.status] || order.status}
-              </span>,
-              'select',
-              ORDER_STATUS_OPTIONS.map(({ value, label }) => ({ value, label }))
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-stone-600">納期</p>
-            {renderEditable('deadline', <span className="font-semibold text-stone-900">{order.deadline || <span className="font-medium text-stone-600">納期未定</span>}</span>, 'date')}
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 mb-1">基本料金 (内訳用)</p>
-            {renderEditable('basePrice', <span className="font-bold text-slate-800">{order.basePrice !== null ? `¥${order.basePrice.toLocaleString()}` : <span className="text-slate-400 font-normal">未入力</span>}</span>, 'number')}
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 mb-1">オプション料金 (内訳用)</p>
-            {renderEditable('optionPrice', <span className="font-bold text-slate-800">{order.optionPrice !== null ? `¥${order.optionPrice.toLocaleString()}` : <span className="text-slate-400 font-normal">未入力</span>}</span>, 'number')}
+    <Tabs.Root value={tab} onValueChange={setTab}>
+      <Tabs.List ref={tabList} aria-label="依頼詳細のセクション" className="grid grid-cols-4 gap-1 rounded-xl border border-stone-200 bg-white p-1">
+        {sections.map(([value, name]) => <Tabs.Tab key={value} value={value}
+          className="min-h-11 min-w-0 rounded-lg px-1 text-[13px] font-semibold text-stone-700 hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-orange-700 data-active:bg-orange-50 data-active:text-orange-900 data-active:ring-1 data-active:ring-orange-200 data-active:ring-inset sm:px-4 sm:text-sm">{name}</Tabs.Tab>)}
+      </Tabs.List>
+
+      <Tabs.Panel keepMounted value="overview" className="mt-3 sm:mt-4">
+        <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+          <section className={card}>
+            <form onSubmit={saveDraft} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={heading}>ご依頼内容</h2>
+                {draft === null && <button type="button" className={button} onClick={() => { setDraft({}); setDraftError(""); }}><Edit2 aria-hidden="true" className="size-4" />詳細情報を編集</button>}
+              </div>
+              <dl className="grid gap-x-4 gap-y-3 min-[420px]:grid-cols-2">
+                {order.planId && <Field name={hasTracks ? "1曲目のプラン" : "プラン"}>{order.planId}</Field>}
+                {businessBudget && <Field name="ご予算">{businessBudget}</Field>}
+                {draft && order.customerType === "BUSINESS" && <Field name="会社名">{draftField("companyName", "会社名")}</Field>}
+                {draft && <Field name={hasTracks ? "依頼見出しの曲名" : "曲名"}>{draftField("songTitle", "曲名")}</Field>}
+                {(!hasTracks || draft) && <>
+                  {hasVocalKey && (order.vocalKey || draft) && <Field name={hasTracks ? "1曲目の歌唱キー（依頼情報）" : "歌唱キー"}>{draftField("vocalKey", "歌唱キー")}</Field>}
+                  {original && (order.genre || draft) && <Field name={hasTracks ? "1曲目の希望ジャンル（依頼情報）" : "希望ジャンル"}>{draftField("genre", "希望ジャンル")}</Field>}
+                  {original && (order.lyricsStatus || draft) && <Field name="作詞の有無">{draftField("lyricsStatus", "作詞の有無")}</Field>}
+                  {original && (order.vocalGuideStatus || draft) && <Field name="仮歌の有無">{draftField("vocalGuideStatus", "仮歌の有無")}</Field>}
+                  {(order.options || draft) && <Field name={hasTracks ? "1曲目のオプション（依頼情報）" : "オプション"}>{draftField("options", "オプション", true)}</Field>}
+                </>}
+              </dl>
+              <div className="space-y-1.5 border-t border-stone-100 pt-3">
+                <h3 className="text-sm font-bold text-stone-800">ご要望・メッセージ</h3>
+                {draft ? draftField("message", "ご要望・メッセージ", true) : <>
+                  <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-stone-800">{message ? (showMessage || message === messagePreview ? message : messagePreview + "…") : "メッセージはありません"}</p>
+                  {message !== messagePreview && <button type="button" aria-expanded={showMessage} className="min-h-11 text-sm font-semibold text-orange-800 underline underline-offset-4" onClick={() => setShowMessage(!showMessage)}>{showMessage ? "折りたたむ" : "全文を表示"}</button>}
+                </>}
+              </div>
+              {draft && <div className="flex flex-wrap gap-2">
+                <button type="submit" className={primary} disabled={busy}>詳細情報を保存</button>
+                <button type="button" className={button} disabled={busy} onClick={() => setDraft(null)}>キャンセル</button>
+                {draftError && <p role="alert" className="basis-full text-sm text-red-800">{draftError}</p>}
+              </div>}
+            </form>
+          </section>
+
+          <div className="grid gap-3 sm:gap-4">
+            {showAssets && <section className={card}>
+              <h2 className={heading}>{hasTracks ? "曲別の進捗" : "制作素材"}</h2>
+              {hasTracks ? <p className="mt-2 text-sm text-stone-700">{tracks.length}曲中 {completed}曲 納品済み</p> : <div className="mt-2 flex flex-wrap items-center gap-2">
+                {order.materialsUrl ? <OrderAssetLink label="素材" url={order.materialsUrl} /> : <span className="text-sm font-medium text-stone-700">素材未提出</span>}
+                {order.referenceUrl && <OrderAssetLink label="参考曲" url={order.referenceUrl} />}
+              </div>}
+              <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline" onClick={() => openTab("production")}>{hasTracks ? "曲一覧を開く" : "制作・納品を開く"}<ArrowRight aria-hidden="true" className="size-4" /></button>
+            </section>}
+            <section className={card}>
+              <h2 className={heading}>希望連絡手段</h2>
+              <p className="mt-2 text-sm font-semibold text-stone-800">{contactMethod || "未指定"}</p>
+              <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-orange-800 hover:underline" onClick={() => openTab("intake")}>連絡先を開く<ArrowRight aria-hidden="true" className="size-4" /></button>
+            </section>
           </div>
         </div>
-        <OrderSaleNote sale={sale} price={order.price} />
-      </section>
+      </Tabs.Panel>
 
-      {children}
-    </div>
-  );
+      <Tabs.Panel keepMounted value="production" className="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
+        {hasTracks && <OrderTracksEditor orderId={order.id} orderStatus={order.status} tracks={tracks} />}
+        {!hasTracks && showAssets && <section className={card}>
+          <h2 className={heading}>素材・参考曲</h2>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {order.materialsUrl ? <OrderAssetLink label="素材" url={order.materialsUrl} /> : <span className="text-sm text-stone-700">素材未提出</span>}
+            {order.referenceUrl && <OrderAssetLink label="参考曲" url={order.referenceUrl} />}
+          </div>
+          {order.referenceUrl && order.referenceFidelity && <p className="mt-2 text-sm text-stone-700">参考曲との近さ　{REFERENCE_FIDELITY_OPTIONS.find(option => option.value === order.referenceFidelity)?.label ?? order.referenceFidelity}</p>}
+          {(order.materialsUrl || order.referenceUrl) && <details className="mt-2 text-sm text-stone-700">
+            <summary className="w-fit cursor-pointer py-2 font-semibold">URLを表示</summary>
+            <dl className="space-y-2">{order.materialsUrl && <Field name="素材URL">{order.materialsUrl}</Field>}{order.referenceUrl && <Field name="参考曲URL">{order.referenceUrl}</Field>}</dl>
+          </details>}
+        </section>}
+        <section className={card + " flex flex-wrap items-center justify-between gap-2"}>
+          <h2 className={heading}>フィードバック用メモ</h2>
+          <Link href={"/admin/orders/" + encodeURIComponent(order.id) + "/feedback"} className={button}>メモを入力・コピー</Link>
+        </section>
+      </Tabs.Panel>
+
+      <Tabs.Panel keepMounted value="intake" className="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
+        <section className={card}>
+          <h2 className={heading}>連絡先</h2>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field name="希望連絡手段"><strong>{contactMethod || "未指定"}</strong></Field>
+            <Field name={order.customerType === "BUSINESS" ? "担当者" : "活動名・お名前"}>{order.clientName}</Field>
+            {order.clientEmail && <Field name="メールアドレス"><span className="inline-flex max-w-full items-center gap-2">
+              <span className="min-w-0 wrap-anywhere">{order.clientEmail}</span>
+              <button type="button" aria-label="メールアドレスをコピー" className="grid size-11 shrink-0 place-items-center rounded-lg text-stone-700 hover:bg-stone-100" onClick={() => void copyOrderText(order.clientEmail)}><Copy aria-hidden="true" className="size-4" /></button>
+            </span></Field>}
+            {order.twitterId && <Field name="X"><a href={"https://x.com/" + encodeURIComponent(order.twitterId.replace(/^@/, ""))} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-orange-800 underline">{order.twitterId}</a></Field>}
+            {(order.discordId || contactMethod === "Discord") && <Field name="Discord ID">
+              {quickEdit("discordId", order.discordId || "未設定")}
+              {order.discordId && <button type="button" className="min-h-11 text-sm font-semibold text-orange-800 underline" onClick={() => void copyOrderText(order.discordId!)}>Discord IDをコピー</button>}
+            </Field>}
+          </dl>
+        </section>
+        <section className={card}>
+          <h2 className={heading}>受付情報</h2>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field name="受付日時">{dateTime(order.createdAt)}</Field>
+            <Field name="最終更新日時">{dateTime(order.updatedAt)}</Field>
+            <Field name="顧客区分">{order.isRepeater ? "リピーター" : "新規"}</Field>
+            {order.deadline && !deliveryDate && <Field name="希望納期（登録内容）">{order.deadline}</Field>}
+            {!hasTracks && order.activityPurpose && <Field name="保存済みの活動用途"><span>{order.activityPurpose}</span><p className="mt-1 text-[13px] text-stone-600">フォームの初期値を含みます</p></Field>}
+            {!order.discordId && contactMethod !== "Discord" && <Field name="Discord ID">{quickEdit("discordId", "未設定")}</Field>}
+          </dl>
+        </section>
+        {businessIntake}
+        {businessManagement && <button type="button" className={button} onClick={() => openTab("finance")}>法人の請求情報・対応履歴の編集へ<ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>}
+      </Tabs.Panel>
+
+      <Tabs.Panel keepMounted value="finance" className="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
+        <section className={card + " flex flex-wrap items-center justify-between gap-2"}>
+          <h2 className={heading}>クライアント向け見積書</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link href={estimateUrl} className={primary}>見積書を作成</Link>
+            <Link href={"/admin/estimates?" + new URLSearchParams({ order: order.id })} className={button}>この依頼の見積書</Link>
+          </div>
+        </section>
+        <OrderFinanceEditor key={JSON.stringify([order.id, order.status, order.price, order.options, order.serviceType])} order={financeOrder} availableOptions={availableOptions} onSaved={updated => { setSavedOrder(updated); setPaymentSnapshot(updated); }} />
+        <section className={card}>
+          <h2 className={heading}>支払方法・料金内訳</h2>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field name="お支払い方法">{quickEdit("paymentMethod", paymentMethod || "未設定", "text", paymentOptions)}</Field>
+            <Field name="基本料金（内訳用）">{quickEdit("basePrice", yen(order.basePrice), "number")}</Field>
+            <Field name="オプション料金（内訳用）">{quickEdit("optionPrice", yen(order.optionPrice), "number")}</Field>
+          </dl>
+          <OrderSaleNote sale={sale} price={order.price} />
+        </section>
+        {businessManagement}
+      </Tabs.Panel>
+    </Tabs.Root>
+  </div>;
 }

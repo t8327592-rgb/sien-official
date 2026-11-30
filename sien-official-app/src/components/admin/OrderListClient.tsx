@@ -26,12 +26,12 @@ type OrderListProps = {
   tests?: string;
 };
 
-function OrderIdentity({ order }: { order: Order }) {
+function OrderIdentity({ order, detailHref }: { order: Order; detailHref: string }) {
   const requester = order.companyName || order.clientName;
 
   return (
     <div className="min-w-0">
-      <Link href={`/admin/orders/${order.id}`} onClick={event => event.stopPropagation()} className="group/identity block rounded-sm">
+      <Link href={detailHref} onClick={event => event.stopPropagation()} className="group/identity block rounded-sm">
         <span className="flex min-w-0 items-baseline gap-2 text-base font-bold text-slate-900 group-hover/identity:text-orange-800 xl:text-sm">
           <span className="truncate underline decoration-slate-300 underline-offset-4" title={order.songTitle || undefined}>{order.songTitle || "曲名未設定"}</span>
           {order.trackCount > 1 && <span className="shrink-0 text-xs font-semibold text-orange-800">全{order.trackCount}曲</span>}
@@ -53,6 +53,10 @@ export function OrderListView({ filterKey, ...props }: OrderListProps & { filter
 
 export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = {}, archived = false, initialFilters = parseOrderFilters({}), today = todayInJapan(), customer = "ALL", tests = "hide", filtersExpanded = false, onToggleFilters }: OrderListProps & { filtersExpanded?: boolean; onToggleFilters?: () => void }) {
   const router = useRouter();
+  const listQuery = new URLSearchParams(orderFilterUrl(initialFilters, archived).split("?")[1]);
+  if (customer !== "ALL") listQuery.set("customer", customer);
+  if (tests !== "hide") listQuery.set("tests", tests);
+  const detailHref = (id: string) => "/admin/orders/" + encodeURIComponent(id) + "?" + new URLSearchParams({ from: listQuery.toString() });
 
   const [orders, setOrders] = useState<Order[]>(initialOrders);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -416,7 +420,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
             displayOrders.map((order) => (
               <div
                 key={order.id}
-                onClick={() => router.push(`/admin/orders/${order.id}`)}
+                onClick={() => router.push(detailHref(order.id))}
                 className="p-4 bg-white rounded-xl shadow-sm border border-slate-200 hover:border-orange-300 hover:shadow-md transition-all cursor-pointer group text-sm relative"
               >
                 <div className="flex justify-between items-start mb-3">
@@ -468,7 +472,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
                 </div>
 
                 <div className="mb-2">
-                  <OrderIdentity order={order} />
+                  <OrderIdentity order={order} detailHref={detailHref(order.id)} />
                 </div>
 
                 <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-slate-100">
@@ -563,7 +567,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
                 displayOrders.map((order) => (
                   <tr
                     key={order.id}
-                    onClick={() => router.push(`/admin/orders/${order.id}`)}
+                    onClick={() => router.push(detailHref(order.id))}
                     className="hover:bg-orange-50/50 transition-colors cursor-pointer group text-sm relative"
                   >
                     <td className="px-1">{estimateCheckbox(order)}</td>
@@ -622,7 +626,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
                       </button>
                     </td>
                     <td className="py-3 px-4">
-                      <OrderIdentity order={order} />
+                      <OrderIdentity order={order} detailHref={detailHref(order.id)} />
                     </td>
                     <td className="py-3 px-4 text-slate-600 text-xs font-medium wrap-anywhere">
                       {order.planId || (order.serviceType === "MIX" ? "MIX・マスタリング" : order.serviceType === "ORIGINAL" ? "オリジナル楽曲制作" : order.serviceType === "GUIDE" ? "ボーカルガイド" : "法人のお問い合わせ")}

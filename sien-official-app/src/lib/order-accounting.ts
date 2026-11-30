@@ -11,6 +11,13 @@ export type AccountingOrder = {
 export const signedCash = (p: AccountingPayment) => (p.kind === "REFUND" ? -1 : 1) * p.amount;
 export const settledAmount = (p: AccountingPayment) => signedCash(p) + (p.kind === "REFUND" ? 0 : p.fee + p.withholding);
 export const activePayments = (order: AccountingOrder) => order.payments.filter(p => !p.voidedAt);
+export function orderPaymentTotals(order: AccountingOrder) {
+  const payments = activePayments(order);
+  const cash = payments.reduce((total, payment) => total + signedCash(payment), 0);
+  const settled = payments.reduce((total, payment) => total + settledAmount(payment), 0);
+  const remaining = order.confirmedPrice === null ? null : order.confirmedPrice - settled;
+  return { cash, remaining, hasPayments: payments.length > 0 };
+}
 export const isRevenue = (order: AccountingOrder) => !order.isTest && !order.revenueOnHold && !["CANCELED", "CANCELLED"].includes(order.status) && order.confirmedPrice !== null && order.revenueAt !== null;
 
 export function accountingSummary(orders: AccountingOrder[], year: number) {

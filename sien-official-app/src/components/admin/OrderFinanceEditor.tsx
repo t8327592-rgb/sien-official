@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Order, PaymentRecord } from "@prisma/client";
 import type { BrowserRecord } from "@/lib/admin-types";
-import { activePayments, settledAmount, signedCash } from "@/lib/order-accounting";
+import { orderPaymentTotals } from "@/lib/order-accounting";
 import { accountingParts } from "@/lib/admin-finance";
 import { parseAdminMoney } from "@/lib/admin-order-client";
 import { adjustmentAmount, priceWithAdjustment, readRevenueAdjustment, type RevenueOption } from "@/lib/order-revenue";
@@ -18,13 +18,12 @@ const yen = (n: number) => `¥${n.toLocaleString()}`;
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base";
 const button = "rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50";
 
-export function OrderFinanceEditor({ initialOrder, availableOptions }: { initialOrder: FinanceOrder; availableOptions: RevenueOption[] }) {
+export function OrderFinanceEditor({ order, availableOptions, onSaved }: { order: FinanceOrder; availableOptions: RevenueOption[]; onSaved: (order: FinanceOrder) => void }) {
   const router = useRouter();
-  const [order, setOrder] = useState(initialOrder);
-  const [confirmed, setConfirmed] = useState(initialOrder.confirmedPrice?.toString() ?? "");
-  const [revenueAt, setRevenueAt] = useState(dateInput(initialOrder.revenueAt));
-  const [extra, setExtra] = useState(() => readRevenueAdjustment(initialOrder.revenueAdjustment).extra.toString().replace(/^0$/, ""));
-  const [optionIds, setOptionIds] = useState(() => readRevenueAdjustment(initialOrder.revenueAdjustment).options.map(option => option.id));
+  const [confirmed, setConfirmed] = useState(order.confirmedPrice?.toString() ?? "");
+  const [revenueAt, setRevenueAt] = useState(dateInput(order.revenueAt));
+  const [extra, setExtra] = useState(() => readRevenueAdjustment(order.revenueAdjustment).extra.toString().replace(/^0$/, ""));
+  const [optionIds, setOptionIds] = useState(() => readRevenueAdjustment(order.revenueAdjustment).options.map(option => option.id));
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [notice, setNotice] = useState("");
@@ -45,24 +44,21 @@ export function OrderFinanceEditor({ initialOrder, availableOptions }: { initial
       const result = await response.json();
       if (!response.ok || !result.success) throw Error(result.error || "保存できませんでした。");
       const updated: FinanceOrder = result.order;
-      setOrder(updated);
+      onSaved(updated);
       setConfirmed(updated.confirmedPrice?.toString() ?? "");
       setRevenueAt(dateInput(updated.revenueAt));
       setNotice("保存しました。"); router.refresh(); return true;
     } catch (error) { setNotice(error instanceof Error ? error.message : "通信に失敗しました。記録を確認してから再送してください。"); return false; }
     finally { busyRef.current = false; setBusy(false); }
   };
-  const payments = activePayments(order);
-  const cash = payments.reduce((s, p) => s + signedCash(p), 0);
-  const settled = payments.reduce((s, p) => s + settledAmount(p), 0);
-  const remaining = order.confirmedPrice === null ? null : order.confirmedPrice - settled;
+  const { cash, remaining } = orderPaymentTotals(order);
   const savedAdjustment = readRevenueAdjustment(order.revenueAdjustment);
   const options = [...new Map([...availableOptions, ...savedAdjustment.options].map(option => [option.id, option])).values()];
   const preview = { extra: Number(extra) || 0, options: options.filter(option => optionIds.includes(option.id)) };
   const adjustedPrice = priceWithAdjustment(order, preview);
 
   return <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm" aria-labelledby="finance-heading">
-    <div className="flex flex-wrap justify-between gap-3 items-start"><div><h2 id="finance-heading" className="text-xl font-bold text-slate-900">確定金額・入金</h2><p className="mt-1 text-sm text-slate-500">見積と確定金額、実際に受け取った金額を分けて管理します。</p></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${order.isTest ? "bg-purple-100 text-purple-800" : "bg-slate-100 text-slate-600"}`}>{order.isTest ? "テスト・集計対象外" : "通常の案件"}</span></div>
+    <h2 id="finance-heading" className="text-lg font-bold text-slate-900">確定金額・入金</h2>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {[["見積もり", order.price], ["確定金額", order.confirmedPrice], ["実入金（返金差引）", cash], [remaining !== null && remaining < 0 ? "超過入金" : "未収額", remaining === null ? null : Math.abs(remaining)]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-lg font-bold text-slate-900">{typeof value === "number" ? yen(value) : "未設定"}</p></div>)}
     </div>
