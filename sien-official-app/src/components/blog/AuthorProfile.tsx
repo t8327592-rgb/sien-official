@@ -5,8 +5,10 @@ import React from "react";
 import Link from "next/link";
 import { ExternalLink, PenTool } from "lucide-react";
 
-export async function AuthorProfile() {
- const [settings, profile] = await Promise.all([getPublicSettings(), getProfile()]);
+export async function AuthorProfile({ displayName }: { displayName: string }) {
+  const [settings, profile] = await Promise.all([getPublicSettings(), getProfile()]);
+  const role = "MIXエンジニア・音楽制作者";
+  const title = profile?.title?.replace(/^mix engineer\s*\/\s*sound creator$/i, role) || role;
   return (
     <section className="mt-7" aria-labelledby="blog-author-heading">
       <div className="mb-2.5 flex items-center gap-2">
@@ -19,7 +21,7 @@ export async function AuthorProfile() {
           <div className="size-14 overflow-hidden rounded-full bg-orange-100">
             <Image width={96} height={96}
               src={profile?.imageUrl || "/profile.jpg"} unoptimized
-              alt={profile?.name || "Sien"}
+              alt=""
               className="w-full h-full object-cover"
             />
           </div>
@@ -27,9 +29,9 @@ export async function AuthorProfile() {
 
         <div className="min-w-0 flex-1 wrap-anywhere">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-bold text-slate-900">{profile?.name || "Sien"}</h3>
+            <h3 className="text-lg font-bold text-slate-900">{displayName}</h3>
             <span className="inline-block rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-900">
-              {profile?.title || "Mix Engineer / Sound Creator"}
+              {title}
             </span>
           </div>
 

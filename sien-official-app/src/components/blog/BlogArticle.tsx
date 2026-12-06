@@ -17,6 +17,7 @@ type DisplayArticle = {
 type ArticleLink = { id: string; title: string; imageUrl: string | null };
 
 export function BlogArticle({ post, relatedPosts }: { post: DisplayArticle; relatedPosts: ArticleLink[] }) {
+  const supervisor = "しえん";
   const readingTime = Math.max(1, Math.ceil(post.content.length / 400));
   const createdAt = new Date(post.createdAt);
   const categoryPath = post.category ? `/blog?category=${encodeURIComponent(post.category)}` : null;
@@ -57,8 +58,8 @@ export function BlogArticle({ post, relatedPosts }: { post: DisplayArticle; rela
               </h1>
               <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-xs text-slate-600">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="grid size-6 place-items-center rounded-full bg-[#f0ddd1] font-bold text-orange-900" aria-hidden="true">S</span>
-                  監修 Sien
+                  <span className="grid size-6 place-items-center rounded-full bg-[#f0ddd1] font-bold text-orange-900" aria-hidden="true">{supervisor[0]}</span>
+                  監修：{supervisor}
                 </span>
                 <span aria-hidden="true">·</span>
                 <time dateTime={createdAt.toISOString()}>{formatPublicDate(createdAt)}</time>
@@ -83,7 +84,7 @@ export function BlogArticle({ post, relatedPosts }: { post: DisplayArticle; rela
         <div className="mx-auto mt-6 max-w-[784px] @min-[48rem]/blog:mt-7">
           <ArticleBody content={post.content} />
 
-          <AuthorProfile />
+          <AuthorProfile displayName={supervisor} />
 
           {relatedPosts.length > 0 && (
             <section className="mt-7" aria-labelledby="blog-related-heading">
