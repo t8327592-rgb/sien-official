@@ -292,6 +292,23 @@ model Post {
   authorId  String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  blogEditor BlogEditorState?
+}
+
+model BlogEditorState {
+  postId          String   @id
+  post            Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  draft           Json?
+  publishedBlocks Json?
+  version         Int      @default(1)
+  updatedAt       DateTime @updatedAt
+}
+
+model BlogImage {
+  id        String   @id @default(uuid())
+  bytes     Bytes
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
 
 // 料金プラン用モデル

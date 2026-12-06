@@ -1,0 +1,128 @@
+@layer components {
+  .body {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    color: #242a35;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+  }
+
+  .body > * {
+    min-width: 0;
+  }
+
+  .body :global(.blog-intro) {
+    padding-inline: .25rem;
+  }
+
+  .body :global(.blog-intro-label) {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: #a44417;
+    font-size: .8125rem;
+    font-weight: 800;
+  }
+
+  .body :global(.blog-intro-label)::before {
+    content: "";
+    width: .4375rem;
+    height: .4375rem;
+    border-radius: 50%;
+    background-color: #c76431;
+  }
+
+  .body :global(.blog-chapter) {
+    padding: 1rem .875rem;
+    border: 1px solid #e5e2de;
+    border-radius: 1rem;
+    background-color: #fff;
+    box-shadow: 0 2px 5px #3b241108;
+  }
+
+  .body :is(:global(.blog-intro), :global(.blog-chapter)) > * + * {
+    margin-block-start: .875rem;
+  }
+
+  .body :global(.blog-intro) > :global(.blog-intro-label) + * {
+    margin-block-start: .375rem;
+  }
+
+  .body :is(:global(.blog-intro), :global(.blog-chapter)) > hr:last-child {
+    display: none;
+  }
+
+  .body [id] {
+    scroll-margin-top: 5rem;
+  }
+
+  .body :where(h1, h2, h3, h4, h5, h6) {
+    font-weight: 800;
+    line-height: 1.5;
+  }
+
+  .body :where(h1, h2) {
+    padding-inline-start: .65rem;
+    border-inline-start: 3px solid #cf6734;
+    font-size: 1.25rem;
+  }
+
+  .body :where(h3) {
+    color: #9a4017;
+    font-size: 1.125rem;
+  }
+
+  .body :where(h4, h5, h6) {
+    color: #814120;
+  }
+
+  .body :where(ul, ol) {
+    padding-inline-start: 1.55em;
+  }
+
+  .body :where(ul) { list-style-type: disc; }
+  .body :where(ol) { list-style-type: decimal; }
+  .body :where(li + li) { margin-block-start: .2em; }
+  .body :where(li)::marker { color: #a44b21; }
+
+  .body :where(a) {
+    color: #973b15;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+
+  .body :global(.blog-button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    border-radius: .5rem;
+    padding: .5rem 1rem;
+    background-color: #993b14;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .body :global(.blog-button):hover {
+    background-color: #7f2f0d;
+  }
+
+  .body :where(hr) {
+    border-color: #e5e2de;
+  }
+
+  .body :where(pre) {
+    overflow-x: auto;
+    padding: .75rem 1rem;
+    border-radius: .625rem;
+    background-color: #f4f2ef;
+    font-size: .875rem;
+  }
+
+  @container blog (min-width: 48rem) {
+    .body { gap: 1.25rem; }
+    .body :global(.blog-chapter) { padding: 1.5rem; }
+    .body :where(h1, h2) { font-size: 1.5rem; }
+  }
+}

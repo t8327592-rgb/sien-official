@@ -8,15 +8,15 @@ import { ExternalLink, PenTool } from "lucide-react";
 export async function AuthorProfile() {
  const [settings, profile] = await Promise.all([getPublicSettings(), getProfile()]);
   return (
-    <div className="mt-16 mb-8 pt-8 border-t border-slate-200">
-      <div className="flex items-center gap-2 mb-6">
+    <section className="mt-7" aria-labelledby="blog-author-heading">
+      <div className="mb-2.5 flex items-center gap-2">
         <PenTool className="w-5 h-5 text-orange-700" />
-        <h2 className="text-xl font-bold text-slate-800 m-0">この記事を書いた人</h2>
+        <h2 id="blog-author-heading" className="text-lg font-bold text-slate-800">この記事を書いた人</h2>
       </div>
 
-      <div className="bg-slate-50 rounded-2xl p-6 md:p-8 flex flex-col md:flex-row gap-6 items-center md:items-start border border-slate-200 shadow-sm">
+      <div className="flex flex-col items-start gap-3 rounded-xl border border-[#e5e2de] bg-white p-4 @min-[40rem]/blog:flex-row @min-[40rem]/blog:gap-4 @min-[40rem]/blog:p-5">
         <div className="flex-shrink-0">
-          <div className="w-24 h-24 rounded-full bg-orange-100 overflow-hidden border-4 border-white shadow-md">
+          <div className="size-14 overflow-hidden rounded-full bg-orange-100">
             <Image width={96} height={96}
               src={profile?.imageUrl || "/profile.jpg"} unoptimized
               alt={profile?.name || "Sien"}
@@ -25,19 +25,19 @@ export async function AuthorProfile() {
           </div>
         </div>
 
-        <div className="flex-1 text-center md:text-left">
-          <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4 mb-3">
-            <h3 className="text-2xl font-black text-slate-900 m-0">{profile?.name || "Sien"}</h3>
-            <span className="inline-block px-3 py-1 bg-gradient-to-r from-orange-500 to-amber-500 text-slate-900 text-xs font-bold rounded-full">
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-bold text-slate-900">{profile?.name || "Sien"}</h3>
+            <span className="inline-block rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-900">
               {profile?.title || "Mix Engineer / Sound Creator"}
             </span>
           </div>
 
-          <p className="text-slate-600 text-[15px] leading-relaxed mb-6 font-medium">
+          <p className="mb-3 text-sm leading-relaxed text-slate-600">
             {profile?.bioShort || "ボーカルMIX・マスタリング、オリジナル楽曲制作を承ります。"}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href={settings.twitterUrl}
               target="_blank"
@@ -66,6 +66,6 @@ export async function AuthorProfile() {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

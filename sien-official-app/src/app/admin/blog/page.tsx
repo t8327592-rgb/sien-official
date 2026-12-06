@@ -3,15 +3,21 @@ import { requireAdminPage } from "@/lib/admin-page-auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { Image as ImageIcon } from "lucide-react";
+import { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBlogPage() {
   await requireAdminPage();
-  const posts = await prisma.post.findMany({
-    where: { type: "BLOG" },
-    orderBy: { createdAt: "desc" },
-  });
+  const [posts, drafts] = await Promise.all([
+    prisma.post.findMany({
+      where: { type: "BLOG" },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, title: true, category: true, imageUrl: true, published: true, createdAt: true },
+    }),
+    prisma.blogEditorState.findMany({ where: { draft: { not: Prisma.DbNull } }, select: { postId: true } }),
+  ]);
+  const draftIds = new Set(drafts.map(draft => draft.postId));
 
   return (
     <div className="space-y-6">
@@ -55,7 +61,7 @@ export default async function AdminBlogPage() {
                 </div>
                 <div className="flex items-center gap-4">
                   <span className={`text-xs px-3 py-1 rounded-full font-bold ${post.published ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
-                    {post.published ? "公開中" : "下書き"}
+                    {post.published ? draftIds.has(post.id) ? "公開中・改稿あり" : "公開中" : "下書き"}
                   </span>
                   <Link href={`/admin/blog/${post.id}`} className="text-blue-600 hover:text-blue-700 text-sm font-bold bg-blue-50 px-4 py-1.5 rounded-full border border-blue-200">
                     編集する

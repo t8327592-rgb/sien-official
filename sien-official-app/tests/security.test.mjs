@@ -1288,16 +1288,19 @@ test('reading missing or existing reception settings never creates a DB record',
   }
 });
 
-function renderArticle(content) {
+function renderArticle(content, { chapterLayout = false } = {}) {
   const React = nativeRequire('react');
   const { renderToStaticMarkup } = nativeRequire('react-dom/server');
   const Markdown = nativeRequire('react-markdown').default;
   const raw = nativeRequire('rehype-raw').default;
   const slug = nativeRequire('rehype-slug').default;
   const gfm = nativeRequire('remark-gfm').default;
-  const { rehypeArticleSanitize } = loader()('src/lib/article-sanitize.ts');
+  const load = loader();
+  const { rehypeArticleSanitize } = load('src/lib/article-sanitize.ts');
+  const rehypePlugins = [raw, slug, rehypeArticleSanitize];
+  if (chapterLayout) rehypePlugins.push(load('src/lib/blog-markdown-layout.ts').rehypeBlogMarkdownLayout);
   return renderToStaticMarkup(React.createElement(Markdown, {
-    remarkPlugins: [gfm], rehypePlugins: [raw, slug, rehypeArticleSanitize],
+    remarkPlugins: [gfm], rehypePlugins,
   }, content));
 }
 
@@ -1321,6 +1324,66 @@ test('article footnote links stay aligned after sanitizing IDs', () => {
   const links = [...html.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
   assert.ok(links.length >= 2);
   for (const target of links) assert.ok(ids.includes(target), 'Missing fragment target: ' + target);
+});
+
+test('blog chapters keep duplicate heading anchors, nesting and cross-chapter references intact', () => {
+  const html = decodeURIComponent(renderArticle([
+    '<articlesummary>概要</articlesummary>',
+    '導入 [参考][source]',
+    '## 折り返し',
+    '### **確認**',
+    '本文[^1]',
+    '## 折り返し',
+    '[前の章](#折り返し)',
+    '~~~md\n## コード内の見出し\n~~~',
+    '[source]: https://example.com',
+    '[^1]: 出典',
+  ].join('\n\n'), { chapterLayout: true }));
+
+  assert.match(html, /<div class="blog-intro">[\s\S]*<articlesummary>概要<\/articlesummary>[\s\S]*href="https:\/\/example\.com"/);
+  assert.match(html, /<blog-toc><ol><li><a href="#user-content-折り返し">折り返し<\/a><ul><li><a href="#user-content-確認">確認<\/a>/);
+  assert.match(html, /href="#user-content-折り返し-1">折り返し<\/a>/);
+  assert.equal([...html.matchAll(/<section class="blog-chapter">/g)].length, 2);
+  assert.doesNotMatch(html, /<blog-toc>[\s\S]* href="#[^"]*(?:コード内の見出し|footnote-label)"[\s\S]*<\/blog-toc>/);
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+  for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(ids.has(target), 'Missing fragment target: ' + target);
+  }
+});
+
+test('short blog posts still render their content without an empty table of contents', () => {
+  const html = renderArticle('お知らせ\n\n- その1\n- その2', { chapterLayout: true });
+  assert.match(html, /<div class="blog-chapter"><p>お知らせ<\/p>[\s\S]*<li>その2<\/li>/);
+  assert.doesNotMatch(html, /<blog-toc>|class="blog-intro"/);
+});
+
+test('block editor preserves legacy Markdown and generates sanitized figures, buttons and a movable TOC', () => {
+  const load = loader();
+  const { blogMarkdown, draftFromPost } = load('src/lib/blog-blocks.ts');
+  const { readBlogDocument, getBlogSaveContent } = load('src/lib/blog-editor-input.ts');
+  const legacy = '\n## 見出し\r\n\r\n**そのまま**\n';
+  assert.equal(blogMarkdown(draftFromPost({ title: '既存記事', content: legacy, imageUrl: null, category: null }).blocks), legacy);
+  const document = readBlogDocument({
+    format: 1, title: 'ガイド', category: '', imageUrl: null,
+    blocks: [
+      { id: 'a', type: 'heading', level: 2, text: '準備' },
+      { id: 'b', type: 'toc' },
+      { id: 'c', type: 'image', src: '/images/example.png', alt: '" onload="bad', caption: '<script>禁止</script>' },
+      { id: 'd', type: 'button', label: '料金表', href: '/pricing' },
+    ],
+  });
+  const raw = getBlogSaveContent(document, true);
+  const html = renderArticle(raw, { chapterLayout: true });
+  assert.match(html, /<h2[^>]*>準備<\/h2>[\s\S]*<blog-toc>/);
+  assert.match(html, /<figure><img[^>]*src="\/images\/example.png"[^>]*\/><figcaption>&lt;script&gt;/);
+  assert.match(html, /<a class="blog-button" href="\/pricing">料金表<\/a>/);
+  assert.doesNotMatch(html, /<script|<blogtoc/);
+  const noToc = { ...document, blocks: document.blocks.filter(block => block.type !== 'toc') };
+  assert.doesNotMatch(renderArticle(getBlogSaveContent(noToc, true), { chapterLayout: true }), /<blog-toc>|<blogtocoff>/);
+  assert.throws(() => readBlogDocument({ ...document, blocks: [{ id: 'x', type: 'link', label: '禁止', href: 'javascript:alert(1)' }] }), /リンク先/);
+  const emptyDraft = readBlogDocument({ ...document, title: '', blocks: [] });
+  assert.ok(getBlogSaveContent(emptyDraft, false));
+  assert.throws(() => getBlogSaveContent(emptyDraft, true), /タイトル/);
 });
 
 test('API requires current consent and rejects forged enums and unsafe links before saving', async () => {

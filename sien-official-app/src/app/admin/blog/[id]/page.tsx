@@ -1,145 +1,61 @@
-import { validatePostContent } from "@/lib/admin-post-input";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { BlogEditor } from "@/components/admin/blog/BlogEditor";
 import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
-import { validateImageSource } from "@/lib/image-input";
-import { invalidatePublicContent } from "@/lib/public-cache";
 import { requireAdminPage } from "@/lib/admin-page-auth";
 import { requireAdmin } from "@/lib/auth";
-export const dynamic = "force-dynamic";
+import { getBlogEditor } from "@/lib/blog-editor-store";
 import { prisma } from "@/lib/prisma";
-import { redirect, notFound } from "next/navigation";
-import Link from "next/link";
-import { ImageUploader } from "@/components/admin/ImageUploader";
+import { invalidatePublicContent } from "@/lib/public-cache";
+import { saveBlogArticle, unpublishBlogArticle } from "../actions";
 
-export default async function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditPostPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }>;
+}) {
   await requireAdminPage();
-  const { id } = await params;
+  const [{ id }, { saved }] = await Promise.all([params, searchParams]);
+  const editor = await getBlogEditor(id);
+  if (!editor) notFound();
+  const { post, document, version, hasDraft } = editor;
+  const path = encodeURIComponent(id);
 
-  // 投稿データを取得
-  const post = await prisma.post.findUnique({
-    where: { id, type: "BLOG" },
-  });
-
-  if (!post) {
-    notFound();
-  }
-
-  // 更新アクション
-  async function updatePost(formData: FormData) {
-    "use server";
-    await requireAdmin();
-
-    const title = formData.get("title") as string;
-    const content = formData.get("content") as string;
-    const type = "BLOG";
-    const category = formData.get("category") as string;
-    const imageUrl = await validateImageSource(formData.get("imageUrl"));
-    const published = formData.get("published") === "true";
-
-    const safeData = validatePostContent({ title, content, type, category, published });
-
-    await prisma.post.update({
-      where: { id },
-      data: {
-        ...safeData,
-        imageUrl: imageUrl || null,
-        published,
-      },
-    });
-
-    invalidatePublicContent("blog", "news");
-    redirect("/admin/blog");
-  }
-
-  // 削除アクション
   async function deletePost() {
     "use server";
     await requireAdmin();
-    await prisma.post.delete({
-      where: { id },
-    });
-    invalidatePublicContent("blog", "news");
+    const deleted = await prisma.post.deleteMany({ where: { id, type: "BLOG" } });
+    if (deleted.count) invalidatePublicContent("blog", "news");
     redirect("/admin/blog");
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">ブログ記事を編集</h1>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold text-stone-900 sm:text-3xl">ブログ記事を編集</h1>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${post.published ? "bg-emerald-100 text-emerald-900" : "bg-stone-200 text-stone-700"}`}>
+          {post.published ? hasDraft ? "公開中・改稿あり" : "公開中" : "下書き"}
+        </span>
+      </div>
+      {post.published && (
+        <p className="text-sm text-stone-700">
+          下書き保存とプレビューの間も公開版が表示されます。{" "}
+          <Link href={`/blog/${path}`} prefetch={false} target="_blank" rel="noopener noreferrer" className="font-semibold text-orange-800 underline">現在の公開版を開く</Link>
+        </p>
+      )}
+      <BlogEditor key={`${id}:${version}`} action={saveBlogArticle.bind(null, id, version)} initial={document} saved={saved} published={post.published} />
+      <div className="space-y-3 border-t border-stone-200 pt-5">
+        {post.published && (
+          <details>
+            <summary className="w-fit cursor-pointer text-sm font-semibold text-stone-700">公開停止の操作</summary>
+            <form action={unpublishBlogArticle.bind(null, id, version)} className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-stone-700">公開を停止し、保存済みの内容を管理画面に残します。</p>
+              <AdminSubmitButton className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-bold text-stone-800">公開を停止する</AdminSubmitButton>
+            </form>
+          </details>
+        )}
         <form action={deletePost}>
-          <AdminSubmitButton confirmation="この記事を完全に削除します。元に戻せません。削除しますか？"
-            className="text-red-600 hover:text-red-800 font-medium text-sm hover:underline"
-          >
+          <AdminSubmitButton confirmation="この記事を完全に削除します。元に戻せません。削除しますか？" className="text-sm font-semibold text-red-700 hover:underline">
             この記事を削除
           </AdminSubmitButton>
-        </form>
-      </div>
-
-      <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
-        <form action={updatePost} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="col-span-1 md:col-span-2">
-              <label htmlFor="page-field-1" className="block text-sm font-medium mb-1">タイトル <span className="text-red-500">*</span></label>
-              <input id="page-field-1"
-                name="title" maxLength={300}
-                type="text"
-                required
-                defaultValue={post.title}
-                className="w-full p-2 border rounded-md"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="page-field-2" className="block text-sm font-medium mb-1">カテゴリー</label>
-              <input id="page-field-2"
-                name="category" maxLength={200}
-                type="text"
-                defaultValue={post.category || ""}
-                placeholder="例: 音楽制作, 日常, チュートリアル"
-                className="w-full p-2 border rounded-md"
-              />
-            </div>
-
-            <div className="col-span-1 md:col-span-2">
-              <label className="block text-sm font-medium mb-1">サムネイル画像</label>
-              <ImageUploader defaultValue={post.imageUrl || ""} />
-              <p className="text-xs text-slate-500 mt-2">※画像を選択すると自動で圧縮されて保存されます。設定しない場合はデフォルトのアイコンが表示されます。</p>
-            </div>
-
-            <div className="col-span-1 md:col-span-2">
-              <label htmlFor="page-field-3" className="block text-sm font-medium mb-1">公開設定</label>
-              <select id="page-field-3" name="published" defaultValue={post.published.toString()} className="w-full p-2 border rounded-md bg-white">
-                <option value="false">下書きとして保存</option>
-                <option value="true">今すぐ公開する</option>
-              </select>
-            </div>
-
-            <div className="col-span-1 md:col-span-2">
-              <div className="flex justify-between items-center mb-1">
-                <label htmlFor="post-content" className="block text-sm font-medium">本文 (Markdown対応) <span className="text-red-500">*</span></label>
-              </div>
-              <textarea id="post-content"
-                name="content" maxLength={150000}
-                required
-                rows={12}
-                defaultValue={post.content}
-                className="w-full p-3 border rounded-md font-mono text-sm leading-relaxed"
-              />
-            </div>
-          </div>
-
-          <div className="pt-6 border-t flex gap-4">
-            <AdminSubmitButton
-              className="bg-primary text-primary-foreground px-8 py-2 rounded-md font-medium hover:bg-primary/90 transition-colors"
-            >
-              更新する
-            </AdminSubmitButton>
-            <Link
-              href="/admin/blog"
-              className="px-8 py-2 border rounded-md font-medium hover:bg-slate-50 transition-colors inline-block"
-            >
-              キャンセル
-            </Link>
-          </div>
         </form>
       </div>
     </div>

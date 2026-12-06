@@ -4,7 +4,12 @@ import type { Root, Element } from "hast";
 const prefix = "user-content-";
 const schema: Options = {
   ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames ?? []), "articlesummary", "keypoints", "proscons", "summarycard"],
+  tagNames: [...(defaultSchema.tagNames ?? []), "articlesummary", "keypoints", "proscons", "summarycard", "figure", "figcaption", "blogtoc", "blogtocoff"],
+  attributes: {
+    ...defaultSchema.attributes,
+    a: defaultSchema.attributes?.a?.map(attribute =>
+      Array.isArray(attribute) && attribute[0] === "className" ? [...attribute, "blog-button"] : attribute) ?? [],
+  },
   strip: [...(defaultSchema.strip ?? []), "style", "iframe", "object", "embed", "form", "svg", "math"],
   clobberPrefix: prefix,
 };
@@ -24,7 +29,7 @@ export function rehypeArticleSanitize() {
     const targets = new Set(elements.flatMap(node => [node.properties.id, node.properties.name])
       .filter((value): value is string => typeof value === "string"));
     // Keep in-article links/footnotes aligned with the prefixed IDs. The TOC
-    // reads rendered IDs directly. Links to targets outside this tree stay intact.
+    // uses the sanitized IDs. Links to targets outside this tree stay intact.
     for (const node of elements) {
       const href = node.properties.href;
       if (node.tagName !== "a" || typeof href !== "string" || !href.startsWith("#")) continue;

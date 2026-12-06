@@ -163,21 +163,4 @@
     background-repeat: no-repeat;
   }
 
-  /* ブログ可読性最適化ルールの追加 */
-  .blog-prose {
-    /* 左寄せレイアウトにしつつ、文字幅が広がりすぎないように制限 */
-    @apply max-w-[800px] w-full;
-
-    /* フォントサイズ: PC 18px / SP 16px */
-    @apply text-[16px] md:text-[18px];
-
-    /* 行間: 1.8〜2.0 */
-    @apply leading-[1.8] md:leading-loose;
-
-    /* 段落間の余白を大胆に取る (40px以上) */
-  }
-
-  .blog-prose p {
-    @apply mb-10;
-  }
 }
