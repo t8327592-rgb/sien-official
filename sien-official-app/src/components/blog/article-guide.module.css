@@ -67,6 +67,15 @@
   font-weight: 700;
 }
 
+.scope :global(.blog-guide) [data-blog-guide="intro"] > p:first-child {
+  font-size: clamp(1rem, 2.5cqi, 1.1875rem);
+  line-height: 1.55;
+}
+
+.scope :global(.blog-guide) [data-blog-guide="intro"] > p + p {
+  margin-block-start: .45rem;
+}
+
 .scope :global(.blog-guide-toc) {
   padding: .625rem .875rem;
   border-block: 1px solid var(--guide-line);

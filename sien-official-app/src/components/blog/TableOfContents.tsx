@@ -1,14 +1,10 @@
 import type { ReactNode } from "react";
 import { ChevronDown, List } from "lucide-react";
+import { GuideTableOfContents } from "./GuideTableOfContents";
 
 export function TableOfContents({ children, compact = false }: { children?: ReactNode; compact?: boolean }) {
   if (compact) {
-    return (
-      <nav aria-label="記事の目次" className="blog-guide-toc">
-        <p>目次</p>
-        {children}
-      </nav>
-    );
+    return <GuideTableOfContents>{children}</GuideTableOfContents>;
   }
 
   const summary = (
