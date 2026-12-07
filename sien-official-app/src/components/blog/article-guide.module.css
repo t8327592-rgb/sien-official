@@ -9,6 +9,7 @@
   --guide-individual-ink: #305582;
   --guide-warning-bg: #faecec;
   --guide-warning-ink: #853b3e;
+  container-type: inline-size;
   min-width: 0;
   font-size: .9375rem;
   line-height: 1.8;
@@ -194,7 +195,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-@container blog (min-width: 39rem) {
+@container (min-width: 39rem) {
   .scope :global(.blog-guide-toc) ol {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -204,7 +205,7 @@
   }
 }
 
-@container blog (max-width: 38rem) {
+@container (width < 39rem) {
   .scope :global(.blog-guide) [data-blog-guide="rates"] {
     grid-template-columns: minmax(0, 1fr);
   }
