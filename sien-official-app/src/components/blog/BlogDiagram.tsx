@@ -4,7 +4,7 @@ import styles from "./blog-diagram.module.css";
 
 // Draw a repeatable silhouette for an illustrative clip, without embedding text or audio.
 function waveform(seed: number, span: number) {
-  const samples = Math.max(14, Math.round(110 * span));
+  const samples = Math.max(40, Math.round(320 * span));
   const upper: string[] = [];
   const lower: string[] = [];
   let noise = seed + 1;
@@ -12,8 +12,9 @@ function waveform(seed: number, span: number) {
     noise = (noise * 1664525 + 1013904223) >>> 0;
     const progress = i / samples;
     const edge = Math.min(1, progress * 18, (1 - progress) * 15);
-    const phrase = 0.4 + 0.6 * Math.abs(Math.sin(progress * (7 + samples / 5) + seed));
-    const peak = edge * phrase * (0.2 + 0.8 * (noise / 4294967296));
+    const phrase = Math.abs(Math.sin(progress * (6 + samples / 12) + seed));
+    const amplitude = 0.17 + 0.83 * phrase ** 1.4;
+    const peak = edge * amplitude * (0.18 + 0.82 * (noise / 4294967296));
     const x = (100 * progress).toFixed(2);
     upper.push(`${x},${(12 - peak * 11).toFixed(1)}`);
     lower.push(`${x},${(12 + peak * 9).toFixed(1)}`);
