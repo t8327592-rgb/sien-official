@@ -1,7 +1,16 @@
 import type { ReactNode } from "react";
 import { ChevronDown, List } from "lucide-react";
 
-export function TableOfContents({ children }: { children?: ReactNode }) {
+export function TableOfContents({ children, compact = false }: { children?: ReactNode; compact?: boolean }) {
+  if (compact) {
+    return (
+      <nav aria-label="記事の目次" className="blog-guide-toc">
+        <p>目次</p>
+        {children}
+      </nav>
+    );
+  }
+
   const summary = (
     <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-bold [&::-webkit-details-marker]:hidden">
       <span className="flex items-center gap-2">

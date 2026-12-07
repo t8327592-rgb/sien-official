@@ -1,0 +1,216 @@
+.scope :global(.blog-guide) {
+  --guide-brand: #87421f;
+  --guide-line: #e2d9cf;
+  --guide-included-bg: #eaf4ee;
+  --guide-included-ink: #285a43;
+  --guide-extra-bg: #fff0df;
+  --guide-extra-ink: #864617;
+  --guide-individual-bg: #eaf0fa;
+  --guide-individual-ink: #305582;
+  --guide-warning-bg: #faecec;
+  --guide-warning-ink: #853b3e;
+  min-width: 0;
+  font-size: .9375rem;
+  line-height: 1.8;
+}
+
+.scope :global(.blog-guide .blog-chapter) {
+  margin-block-start: clamp(1.5rem, 5cqi, 2.75rem);
+  padding: clamp(1.125rem, 3.5cqi, 1.75rem) 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--guide-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.scope :global(.blog-guide .blog-chapter) > * + * {
+  margin-block-start: clamp(.75rem, 2cqi, 1.125rem);
+}
+
+.scope :global(.blog-guide .blog-chapter) > h2 {
+  padding-inline-start: .65rem;
+  border-inline-start: 3px solid #a35c32;
+  color: var(--guide-brand);
+  font-size: clamp(1.25rem, 3cqi, 1.625rem);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.scope :global(.blog-guide .blog-intro) {
+  padding: 0;
+}
+
+.scope :global(.blog-guide) [data-blog-guide="intro"] {
+  padding: clamp(.875rem, 3.5cqi, 1.25rem);
+  border-inline-start: 3px solid #a35c32;
+  border-radius: 0 .5rem .5rem 0;
+  background: #f6e9df;
+}
+
+.scope :global(.blog-guide) [data-blog-guide="intro"] strong {
+  color: var(--guide-brand);
+  font-weight: 700;
+}
+
+.scope :global(.blog-guide-toc) {
+  padding: .625rem .875rem;
+  border-block: 1px solid var(--guide-line);
+}
+
+.scope :global(.blog-guide-toc) > p {
+  color: #534237;
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+.scope :global(.blog-guide-toc) ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: .65rem;
+  margin-block-start: .25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scope :global(.blog-guide-toc) li {
+  margin: 0;
+}
+
+.scope :global(.blog-guide-toc) a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: .375rem;
+  color: var(--guide-brand);
+  font-size: .875rem;
+  line-height: 1.4;
+  text-decoration-thickness: 1px;
+}
+
+.scope :global(.blog-guide-toc) a::before {
+  flex: none;
+  width: .28rem;
+  height: .28rem;
+  margin-inline-end: .125rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-1px) rotate(45deg);
+  content: "";
+}
+
+.scope :global(.blog-guide) [data-blog-guide="rates"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .45rem;
+  font-size: .8125rem;
+}
+
+.scope :global(.blog-guide) [data-blog-guide="rates"] > div {
+  display: grid;
+  align-content: center;
+  gap: .1rem .5rem;
+  padding: .5rem .75rem;
+  border-radius: .375rem;
+  background: var(--guide-extra-bg);
+  color: var(--guide-extra-ink);
+}
+
+.scope :global(.blog-guide) [data-blog-guide="rates"] dd {
+  font-size: clamp(1rem, 2.5cqi, 1.25rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.scope :global(.blog-guide) [data-blog-guide="cases"] {
+  display: grid;
+  gap: .55rem;
+}
+
+.scope :global(.blog-guide) [data-blog-tone="included"] {
+  --guide-tone-bg: var(--guide-included-bg);
+  --guide-tone-ink: var(--guide-included-ink);
+}
+
+.scope :global(.blog-guide) [data-blog-tone="extra"] {
+  --guide-tone-bg: var(--guide-extra-bg);
+  --guide-tone-ink: var(--guide-extra-ink);
+}
+
+.scope :global(.blog-guide) [data-blog-tone="individual"] {
+  --guide-tone-bg: var(--guide-individual-bg);
+  --guide-tone-ink: var(--guide-individual-ink);
+}
+
+.scope :global(.blog-guide) [data-blog-tone="warning"] {
+  --guide-tone-bg: var(--guide-warning-bg);
+  --guide-tone-ink: var(--guide-warning-ink);
+}
+
+.scope :global(.blog-guide) [data-blog-tone] {
+  min-width: 0;
+  padding: .625rem .875rem;
+  border-inline-start: 2px solid var(--guide-tone-ink);
+  border-radius: 0 .375rem .375rem 0;
+  background: var(--guide-tone-bg);
+}
+
+.scope :global(.blog-guide) [data-blog-tone] > p:first-child {
+  margin-block-end: .25rem;
+  color: var(--guide-tone-ink);
+  font-weight: 700;
+}
+
+.scope :global(.blog-guide) [data-blog-tone] li::marker {
+  color: var(--guide-tone-ink);
+}
+
+.scope :global(.blog-guide) details[data-blog-guide="detail"] {
+  padding-inline: .875rem;
+  border: 0;
+  border-radius: .375rem;
+  background: var(--guide-individual-bg);
+  color: var(--guide-individual-ink);
+}
+
+.scope :global(.blog-guide) details[data-blog-guide="detail"] > summary > [aria-hidden="true"]:first-child {
+  display: none;
+}
+
+.scope :global(.blog-guide) details[data-blog-guide="detail"] > :is(p, ul) {
+  padding-block-end: .75rem;
+  color: #242a35;
+}
+
+.scope :global(.blog-guide) th {
+  background: var(--guide-individual-bg);
+  color: var(--guide-individual-ink);
+}
+
+.scope :global(.blog-guide) td:last-child {
+  color: var(--guide-extra-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@container blog (min-width: 39rem) {
+  .scope :global(.blog-guide-toc) ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .scope :global(.blog-guide) [data-blog-guide="cases"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container blog (max-width: 38rem) {
+  .scope :global(.blog-guide) [data-blog-guide="rates"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scope :global(.blog-guide) [data-blog-guide="rates"] > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}

@@ -28,12 +28,14 @@ export const MDXComponents: Components & {
   proscons: typeof ProsCons;
   summarycard: typeof SummaryCard;
   "blog-toc": typeof TableOfContents;
+  "blog-toc-compact": typeof TableOfContents;
 } = {
   articlesummary: ArticleSummary,
   keypoints: KeyPoints,
   proscons: ProsCons,
   summarycard: SummaryCard,
   "blog-toc": TableOfContents,
+  "blog-toc-compact": ({ children }) => <TableOfContents compact>{children}</TableOfContents>,
 
   blockquote: ({ children, ...props }) => {
     const blocks = Children.toArray(children);

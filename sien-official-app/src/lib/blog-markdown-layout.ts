@@ -14,7 +14,7 @@ function headingText(nodes: ElementContent[]): string {
   }).join("");
 }
 
-function tableOfContents(tree: Root) {
+function tableOfContents(tree: Root, compact: boolean) {
   const items: Element[] = [];
   let group: Element | undefined;
   let sublist: Element | undefined;
@@ -23,7 +23,7 @@ function tableOfContents(tree: Root) {
     for (const child of node.children) {
       if (child.type !== "element" || child.properties.dataFootnotes !== undefined) continue;
       const { tagName, properties: { id } } = child;
-      if ((tagName === "h2" || tagName === "h3") && typeof id === "string") {
+      if ((tagName === "h2" || (!compact && tagName === "h3")) && typeof id === "string") {
         const title = headingText(child.children).replace(/\s+/g, " ").trim();
         if (!title) continue;
         const link = element("a", [{ type: "text", value: title }], { href: `#${encodeURIComponent(id)}` });
@@ -45,7 +45,10 @@ function tableOfContents(tree: Root) {
   }
 
   visit(tree);
-  return items.length ? element("blog-toc", [element("ol", items)]) : undefined;
+  if (!items.length) return undefined;
+  return compact
+    ? element("blog-toc-compact", [element("ol", items, { role: "list" })])
+    : element("blog-toc", [element("ol", items)]);
 }
 
 export function rehypeBlogMarkdownLayout() {
@@ -54,11 +57,15 @@ export function rehypeBlogMarkdownLayout() {
   return (tree: Root) => {
     const hasTag = (node: ElementContent, tag: string) => node.type === "element" && node.tagName === tag;
     const nodes = tree.children.filter((node): node is ElementContent => node.type !== "doctype");
+    const guide = nodes.some(node =>
+      node.type === "element" && node.tagName === "div" && node.properties.dataBlogGuide === "intro");
+    const layout = (children: Element[]) =>
+      guide ? [element("div", children, { className: ["blog-guide"] })] : children;
     const isMarker = (node: ElementContent, tag: string) => hasTag(node, tag) ||
       (node.type === "element" && node.tagName === "p" && node.children.length === 1 && hasTag(node.children[0], tag));
     const explicit = nodes.some(node => isMarker(node, "blogtoc"));
     const hidden = nodes.some(node => isMarker(node, "blogtocoff"));
-    let contents = hidden ? undefined : tableOfContents(tree);
+    let contents = hidden ? undefined : tableOfContents(tree, guide);
     const content = nodes.flatMap(node => {
       if (isMarker(node, "blogtocoff")) return [];
       if (!isMarker(node, "blogtoc")) return [node];
@@ -72,10 +79,10 @@ export function rehypeBlogMarkdownLayout() {
     const firstChapter = content.findIndex(node => hasTag(node, chapterTag));
 
     if (firstChapter === -1) {
-      tree.children = [
+      tree.children = layout([
         ...(contents ? [contents] : []),
         element("div", content, { className: ["blog-chapter"] }),
-      ];
+      ]);
       return;
     }
 
@@ -89,13 +96,13 @@ export function rehypeBlogMarkdownLayout() {
     }
 
     const hasIntro = intro.some(node => node.type === "element" || (node.type === "text" && node.value.trim()));
-    const introLabel = intro.some(node => hasTag(node, "p"))
+    const introLabel = !guide && intro.some(node => hasTag(node, "p"))
       ? [element("p", [{ type: "text", value: "はじめに" }], { className: ["blog-intro-label"] })]
       : [];
-    tree.children = [
+    tree.children = layout([
       ...(hasIntro ? [element("div", [...introLabel, ...intro], { className: ["blog-intro"] })] : []),
       ...(contents ? [contents] : []),
       ...chapters,
-    ];
+    ]);
   };
 }

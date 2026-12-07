@@ -1357,6 +1357,26 @@ test('short blog posts still render their content without an empty table of cont
   assert.doesNotMatch(html, /<blog-toc>|class="blog-intro"/);
 });
 
+test('opted-in guides keep semantic fee groups and build a top-level-only index', () => {
+  const html = decodeURIComponent(renderArticle([
+    '<div data-blog-guide="intro" style="position:fixed">見積もりをご案内します。</div>',
+    '<blogtoc></blogtoc>',
+    '## トラック',
+    '<dl data-blog-guide="rates"><div><dt>トラック追加</dt><dd>3,000円未満</dd></div></dl>',
+    '<div data-blog-guide="cases"><div data-blog-tone="included">基本料金内</div><div data-blog-tone="unknown">その他</div></div>',
+    '### 補足',
+    '<details data-blog-guide="detail"><summary>例を確認</summary><p>説明</p></details>',
+  ].join('\n\n'), { chapterLayout: true }));
+
+  assert.match(html, /class="blog-guide"/);
+  assert.match(html, /<blog-toc-compact><ol role="list"><li><a href="#user-content-トラック">トラック<\/a><\/li><\/ol><\/blog-toc-compact>/);
+  assert.match(html, /<h3 id="user-content-補足">補足<\/h3>/);
+  assert.match(html, /<dl data-blog-guide="rates"><div><dt>トラック追加<\/dt><dd>3,000円未満<\/dd><\/div><\/dl>/);
+  assert.match(html, /<div data-blog-guide="cases"><div data-blog-tone="included">基本料金内<\/div><div>その他<\/div><\/div>/);
+  assert.match(html, /<details data-blog-guide="detail"><summary>例を確認<\/summary><p>説明<\/p><\/details>/);
+  assert.doesNotMatch(html, /style=|blog-intro-label|<blogtoc>/);
+});
+
 test('block editor preserves legacy Markdown and generates sanitized figures, buttons and a movable TOC', () => {
   const load = loader();
   const { blogMarkdown, draftFromPost } = load('src/lib/blog-blocks.ts');
