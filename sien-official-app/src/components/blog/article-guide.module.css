@@ -11,8 +11,8 @@
   --guide-warning-ink: #853b3e;
   container-type: inline-size;
   min-width: 0;
-  font-size: .9375rem;
-  line-height: 1.8;
+  font-size: clamp(1rem, 2.2cqi, 1.0625rem);
+  line-height: 1.85;
 }
 
 .scope :global(.blog-guide .blog-chapter) {
@@ -26,7 +26,20 @@
 }
 
 .scope :global(.blog-guide .blog-chapter) > * + * {
-  margin-block-start: clamp(.75rem, 2cqi, 1.125rem);
+  margin-block-start: clamp(.875rem, 2.4cqi, 1.25rem);
+}
+
+.scope :global(.blog-guide .blog-chapter) > :is(p, ul, ol),
+.scope :global(.blog-guide) [data-blog-guide="intro"] > p {
+  max-inline-size: 45rem;
+}
+
+.scope :global(.blog-guide .blog-chapter) > p + p {
+  margin-block-start: .7em;
+}
+
+.scope :global(.blog-guide .blog-chapter) > h3:not(:first-child) {
+  margin-block-start: clamp(1.125rem, 3.5cqi, 1.625rem);
 }
 
 .scope :global(.blog-guide .blog-chapter) > h2 {
@@ -165,6 +178,23 @@
 
 .scope :global(.blog-guide) [data-blog-tone] li::marker {
   color: var(--guide-tone-ink);
+}
+
+.scope :global(.blog-guide) [data-blog-tone] > dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .625rem;
+  padding-block: .375rem;
+}
+
+.scope :global(.blog-guide) [data-blog-tone] > dl > div + div {
+  border-block-start: 1px solid var(--guide-line);
+}
+
+.scope :global(.blog-guide) [data-blog-tone] > dl dd {
+  color: var(--guide-tone-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .scope :global(.blog-guide) details[data-blog-guide="detail"] {
