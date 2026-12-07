@@ -2,6 +2,8 @@
 
 import { useId, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
+import { BlogDiagram } from "@/components/blog/BlogDiagram";
+import { blogDiagrams, isBlogDiagramPreset } from "@/lib/blog-diagrams";
 import { MAX_BLOG_CONTENT, MAX_BLOG_IMAGE_BYTES, type BlogBlock } from "@/lib/blog-blocks";
 
 export const fieldClass = "w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
@@ -138,6 +140,20 @@ export function BlogBlockFields({ block, change, uploadChange }: {
       <BlogImageField value={block.src} onChange={src => change({ src })} uploadChange={uploadChange} />
       {input("画像の代替テキスト", block.alt, 500, alt => change({ alt }))}
       {input("キャプション", block.caption, 1000, caption => change({ caption }))}
+    </>;
+    case "diagram": return <>
+      <label className="block space-y-1 text-sm font-medium">図解テンプレート
+        <select value={block.preset} className={fieldClass} onChange={e => {
+          if (isBlogDiagramPreset(e.target.value)) change({ preset: e.target.value });
+        }}>
+          {Object.entries(blogDiagrams).map(([key, diagram]) => <option key={key} value={key}>{diagram.title}</option>)}
+        </select>
+      </label>
+      {input("図解の代替テキスト", block.description, 500, description => change({ description }))}
+      {input("キャプション", block.caption, 1000, caption => change({ caption }))}
+      <BlogDiagram preset={block.preset} description={block.description}>
+        {block.caption && <figcaption>{block.caption}</figcaption>}
+      </BlogDiagram>
     </>;
     case "list": return <>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={block.ordered} onChange={e => change({ ordered: e.target.checked })} />番号付きリスト</label>

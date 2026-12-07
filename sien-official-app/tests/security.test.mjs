@@ -1386,6 +1386,18 @@ test('block editor preserves legacy Markdown and generates sanitized figures, bu
   assert.throws(() => getBlogSaveContent(emptyDraft, true), /タイトル/);
 });
 
+test('blog diagram blocks round-trip through the editor and preserve safe Markdown captions', () => {
+  const load = loader();
+  const { emptyBlock, blogMarkdown } = load('src/lib/blog-blocks.ts');
+  const { readBlogBlocks } = load('src/lib/blog-editor-input.ts');
+  const diagram = { ...emptyBlock('diagram', 'test-diagram'), preset: 'take-comping', description: 'テイク "1"', caption: '<b>キャプション</b>' };
+  const blocks = readBlogBlocks([diagram]);
+  assert.deepEqual(blocks, [diagram]);
+  const html = renderArticle(blogMarkdown(blocks));
+  assert.match(html, /<figure data-blog-diagram="take-comping" data-blog-description="テイク &quot;1&quot;"><figcaption>&lt;b&gt;キャプション&lt;\/b&gt;<\/figcaption><\/figure>/);
+  assert.throws(() => readBlogBlocks([{ ...diagram, preset: 'constructor' }]), /図解テンプレート/);
+});
+
 test('API requires current consent and rejects forged enums and unsafe links before saving', async () => {
   for (const changes of [{termsAccepted:false},{termsVersion:'old'},{contactMethod:'unknown'},{contactMethod:'X (DM)',twitterId:''},{paymentMethod:'unknown'},{referenceUrl:'javascript:alert(1)'},{materialsUrl:'https://user:password@example.com'},{songTitle:''}]) {
     const {handler,saved}=orderHarness();const r=await handler(request({...validOrder,...changes}));assert.ok([400,409].includes(r.status));assert.equal(saved.length,0);

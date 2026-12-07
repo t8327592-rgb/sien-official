@@ -1,6 +1,7 @@
 import { ApiError } from "@/lib/api-input";
 import { adminText } from "@/lib/admin-content-input";
 import { BLOG_MEDIA_ID, blogMarkdown, MAX_BLOG_BLOCKS, MAX_BLOG_CONTENT, type BlogBlock, type BlogDocument } from "@/lib/blog-blocks";
+import { isBlogDiagramPreset } from "@/lib/blog-diagrams";
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ApiError(400, "記事データを確認してください。");
@@ -40,6 +41,9 @@ function block(value: unknown): BlogBlock {
       return { id, type, text: text(data.text, "本文", MAX_BLOG_CONTENT) };
     case "image":
       return { id, type, src: url(data.src, true), alt: text(data.alt, "代替テキスト", 500), caption: text(data.caption, "キャプション", 1000) };
+    case "diagram":
+      if (!isBlogDiagramPreset(data.preset)) throw new ApiError(400, "図解テンプレートを確認してください。");
+      return { id, type, preset: data.preset, description: text(data.description, "図解の代替テキスト", 500), caption: text(data.caption, "キャプション", 1000) };
     case "list":
       if (!Array.isArray(data.items) || data.items.length > 100 || typeof data.ordered !== "boolean") throw new ApiError(400, "箇条書きを確認してください。");
       return { id, type, ordered: data.ordered, items: data.items.map(item => text(item, "箇条書き", 2000)) };

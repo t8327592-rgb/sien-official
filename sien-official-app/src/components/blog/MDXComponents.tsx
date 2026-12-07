@@ -2,7 +2,9 @@ import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import Image from "next/image";
 import type { Components, ExtraProps } from "react-markdown";
 import { ChevronDown } from "lucide-react";
+import { isBlogDiagramPreset } from "@/lib/blog-diagrams";
 import { ArticleSummary } from "./ArticleSummary";
+import { BlogDiagram } from "./BlogDiagram";
 import { InfoBox, type AlertType } from "./InfoBox";
 import { KeyPoints } from "./KeyPoints";
 import { ProsCons } from "./ProsCons";
@@ -98,7 +100,14 @@ export const MDXComponents: Components & {
       className="inline-block h-auto max-w-full rounded-lg"
     />
   ),
-  figure: props => <figure {...htmlProps(props)} className="text-center [&_img]:mx-auto [&_img]:block [&_img]:w-full" />,
+  figure: ({ node, children, ...props }) => {
+    const preset = node?.properties.dataBlogDiagram;
+    const description = node?.properties.dataBlogDescription;
+    if (isBlogDiagramPreset(preset)) {
+      return <BlogDiagram id={props.id} preset={preset} description={typeof description === "string" ? description : undefined}>{children}</BlogDiagram>;
+    }
+    return <figure {...props} className="text-center [&_img]:mx-auto [&_img]:block [&_img]:w-full">{children}</figure>;
+  },
   figcaption: props => <figcaption {...htmlProps(props)} className="mt-2 text-xs leading-relaxed text-slate-600" />,
 
   details: ({ children, ...props }) => (

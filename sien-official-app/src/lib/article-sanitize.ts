@@ -9,6 +9,7 @@ const schema: Options = {
     ...defaultSchema.attributes,
     a: defaultSchema.attributes?.a?.map(attribute =>
       Array.isArray(attribute) && attribute[0] === "className" ? [...attribute, "blog-button"] : attribute) ?? [],
+    figure: [...(defaultSchema.attributes?.figure ?? []), "dataBlogDiagram", "dataBlogDescription"],
   },
   strip: [...(defaultSchema.strip ?? []), "style", "iframe", "object", "embed", "form", "svg", "math"],
   clobberPrefix: prefix,
