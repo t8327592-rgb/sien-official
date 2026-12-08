@@ -31,12 +31,13 @@ export function confirmedDeadline(value: string | null | undefined) {
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
-export function matchesOrderDue(order: { status: string; deadline: string | null }, due: string, today: string) {
+export function matchesOrderDue(order: { status: string; formalDeadline: string | null }, due: string, today: string) {
   if (due === "ALL") return true;
-  const deadline = confirmedDeadline(order.deadline);
+  const deadline = confirmedDeadline(order.formalDeadline);
   return ACTIVE_ORDER_STATUSES.includes(order.status) && deadline !== null && (due === "today" ? deadline === today : deadline < today);
 }
 export function matchesOrderStatus(status: string, selected: string) { return selected === "ALL" || normalizeOrderStatus(status) === selected; }
-export function compareOrderDeadlines(a: { deadline: string | null; createdAt: Date | string }, b: { deadline: string | null; createdAt: Date | string }) {
-  return (confirmedDeadline(a.deadline) || "9999-99-99").localeCompare(confirmedDeadline(b.deadline) || "9999-99-99") || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+type DatedOrder = { formalDeadline: string | null; createdAt: Date | string };
+export function compareOrderDeadlines(a: DatedOrder, b: DatedOrder) {
+  return (confirmedDeadline(a.formalDeadline) || "9999-99-99").localeCompare(confirmedDeadline(b.formalDeadline) || "9999-99-99") || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 }

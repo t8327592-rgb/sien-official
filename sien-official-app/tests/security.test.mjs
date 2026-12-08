@@ -341,7 +341,7 @@ test('new portfolio placeholders remain private until explicitly published and r
 });
 
 test('confirmed accounting separates estimates and cash, counts zero jobs, preserves archived sales and JST month boundaries', () => {
-  const { accountingSummary, settledAmount, percentChange } = loader()('src/lib/order-accounting.ts');
+  const { accountingSummary, settledAmount, orderPaymentStatus, percentChange } = loader()('src/lib/order-accounting.ts');
   const base = { id: '1', status: 'WORKING', isTest: false, confirmedPrice: 10000, revenueAt: '2026-10-31T15:00:00Z', payments: [] };
   const payment = { id: 'p', kind: 'RECEIPT', amount: 8900, fee: 100, withholding: 1000, paidAt: '2026-12-01T00:00:00+09:00', voidedAt: null };
   const rows = [
@@ -359,6 +359,12 @@ test('confirmed accounting separates estimates and cash, counts zero jobs, prese
   assert.equal(summary.cash, 9600); assert.equal(summary.months[11].cash, 9600);
   assert.equal(settledAmount(payment), 10000); assert.equal(percentChange(15000, 10000), 50); assert.equal(percentChange(10000, 0), null);
   assert.equal(accountingSummary([], 2026).average, null);
+  assert.equal(orderPaymentStatus(rows[0]).label, '入金済み');
+  assert.equal(orderPaymentStatus(rows[1]).label, '支払い不要');
+  assert.equal(orderPaymentStatus(base).label, '未入金');
+  assert.equal(orderPaymentStatus({ ...base, payments: [{ ...payment, withholding: 0 }] }).label, '一部入金');
+  assert.equal(orderPaymentStatus({ ...base, payments: [{ ...payment, amount: 20000 }] }).label, '超過入金');
+  assert.equal(orderPaymentStatus({ ...base, confirmedPrice: null, payments: [payment] }).label, '入金記録あり・金額未確定');
 });
 
 test('historical corporate mapping keeps source values, never guesses payment dates or classifies all cancellations as tests', () => {
@@ -749,11 +755,16 @@ test('dashboard deadline filters share strict dates and Japan-time boundaries wi
   assert.equal(todayInJapan(new Date('2026-12-31T15:00:00Z')),'2027-01-01');
   for(const value of ['1/1','2026-02-30','2026-01-01ごろ','未定'])assert.equal(confirmedDeadline(value),null);
   assert.equal(confirmedDeadline('2026年1月2日'),'2026-01-02');assert.equal(confirmedDeadline('2028/2/29'),'2028-02-29');
-  assert.equal(matchesOrderDue({status:'WAITING_PAYMENT',deadline:'2026-10-01'},'overdue','2026-10-11'),true);
-  assert.equal(matchesOrderDue({status:'COMPLETED',deadline:'2026-10-01'},'overdue','2026-10-11'),false);
-  assert.equal(matchesOrderDue({status:'WORKING',deadline:'10/1'},'overdue','2026-10-11'),false);
-  assert.equal(matchesOrderDue({status:'WORKING',deadline:'2026-10-11'},'today','2026-10-11'),true);
-  assert.ok(compareOrderDeadlines({deadline:'2026-10-01',createdAt:new Date()},{deadline:null,createdAt:new Date()})<0);
+  assert.equal(matchesOrderDue({status:'WAITING_PAYMENT',formalDeadline:'2026-10-01'},'overdue','2026-10-11'),true);
+  assert.equal(matchesOrderDue({status:'COMPLETED',formalDeadline:'2026-10-01'},'overdue','2026-10-11'),false);
+  assert.equal(matchesOrderDue({status:'WORKING',formalDeadline:null,deadline:'2026-10-01',requestedDeadline:'2026-10-11'},'overdue','2026-10-11'),false);
+  assert.equal(matchesOrderDue({status:'WORKING',formalDeadline:null,requestedDeadline:'2026-10-11'},'today','2026-10-11'),false);
+  assert.equal(matchesOrderDue({status:'WORKING',formalDeadline:'2026-10-11'},'today','2026-10-11'),true);
+  assert.ok(compareOrderDeadlines({formalDeadline:'2026-10-01',createdAt:new Date()},{formalDeadline:null,createdAt:new Date()})<0);
+  const { validateAdminOrderUpdate } = loader()('src/lib/admin-order-input.ts');
+  assert.deepEqual(validateAdminOrderUpdate({ formalDeadline: '2026-10-11' }), { formalDeadline: '2026-10-11' });
+  assert.deepEqual(validateAdminOrderUpdate({ deadline: null }), { formalDeadline: null });
+  assert.throws(() => validateAdminOrderUpdate({ requestedDeadline: '変更' }), { status: 400 });
   assert.equal(matchesOrderStatus('CANCELLED','CANCELED'),true);
   const filters=parseOrderFilters({status:'WAITING_PAYMENT',due:'overdue',service:'MIX',q:'QA',sort:'deadline'});
   assert.equal(orderFilterUrl(filters,true),'/admin/orders?archive=1&status=WAITING_PAYMENT&due=overdue&service=MIX&q=QA&sort=deadline');
@@ -900,12 +911,12 @@ test('order ignores forged prices and labels, preserving the authoritative price
 test('six tracks share one order and receipt, including per-track prices and administrator notifications', async () => {
   const { handler, saved, queued } = orderHarness();
   const extras = Array.from({ length: 5 }, (_, index) => ({
-    planId: validOrder.planId, optionIds: [], songTitle: `曲 ${index + 2}`, vocalKey: validOrder.vocalKey, materialsUrl: `https://example.invalid/song-${index + 2}`,
+    planId: validOrder.planId, optionIds: [], songTitle: `曲 ${index + 2}`, vocalKey: validOrder.vocalKey, materialsUrl: `https://example.invalid/song-${index + 2}`, deadline: `${index + 2}曲目の希望`,
   }));
   assert.equal((await handler(request({ ...validOrder, extraTracks: [{ ...extras[0], price: 1 }] }))).status, 400);
   assert.equal((await handler(request({ ...validOrder, extraTracks: [{ ...extras[0], materialsUrl: 'javascript:alert(1)' }] }))).status, 400);
   assert.equal(saved.length, 0);
-  const response = await handler(request({ ...validOrder, extraTracks: extras }));
+  const response = await handler(request({ ...validOrder, deadline: '2026-12-24', extraTracks: extras }));
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), { success: true, orderId: 'order-1', trackCount: 6 });
   assert.equal(saved.length, 1);
@@ -913,6 +924,11 @@ test('six tracks share one order and receipt, including per-track prices and adm
   assert.equal(saved[0].price, 60000);
   assert.equal(saved[0].tracks.create[5].songTitle, '曲 6');
   assert.equal(saved[0].tracks.create[5].price, 10000);
+  assert.equal(saved[0].requestedDeadline, '2026-12-24');
+  assert.equal(saved[0].deadline, undefined);
+  assert.equal(saved[0].formalDeadline, undefined);
+  assert.equal(saved[0].tracks.create[0].details.deadline, '2026-12-24');
+  assert.equal(saved[0].tracks.create[5].details.deadline, '6曲目の希望');
   assert.equal(queued.length, 2);
 });
 
@@ -1489,17 +1505,18 @@ test('admin calendar sync uses saved customer and song data and rejects anonymou
  const previous = ['GOOGLE_SERVICE_ACCOUNT_EMAIL', 'GOOGLE_PRIVATE_KEY', 'GOOGLE_CALENDAR_ID'].map(key => [key, process.env[key]]);
  Object.assign(process.env, { GOOGLE_SERVICE_ACCOUNT_EMAIL: 'qa@example.invalid', GOOGLE_PRIVATE_KEY: 'qa-only', GOOGLE_CALENDAR_ID: 'qa-calendar' });
  try {
-  let authorized = false, reads = 0;
-  const events = [];
+  let authorized = false, reads = 0, formalDeadline = '2026-12-31';
+  const events = [], deleted = [];
   const route = loader({
    '@/lib/admin-api-auth': { isAdminRequest: async () => authorized },
    '@/lib/prisma': { prisma: { order: { async findUnique({ where }) {
     reads++; assert.equal(where.id, 'qa-order');
-    return { id: where.id, serviceType: 'MIX', clientName: 'ゑゐ', songTitle: "no man's world" };
+    return { id: where.id, serviceType: 'MIX', clientName: 'ゑゐ', songTitle: "no man's world", formalDeadline, requestedDeadline: '2026-12-24' };
    } } } },
    googleapis: { google: { auth: { JWT: class {} }, calendar: () => ({ events: {
     async update({ calendarId, requestBody }) { assert.equal(calendarId, 'qa-calendar'); events.push(requestBody); },
     async insert() { assert.fail('existing event should be updated'); },
+    async delete({ calendarId, eventId }) { assert.equal(calendarId, 'qa-calendar'); deleted.push(eventId); },
    } }) } },
   })('src/app/api/admin/calendar/sync/route.ts');
   const body = { orderId: 'qa-order', deadline: '2026-12-31', clientName: 'untrusted input', songTitle: 'untrusted input' };
@@ -1510,6 +1527,11 @@ test('admin calendar sync uses saved customer and song data and rejects anonymou
   assert.equal(response.status, 200); assert.equal((await response.json()).synced, true);
   assert.equal(events.length, 1);
   assert.equal(events[0].summary, "[納品期限] ゑゐ様 - ボーカルMIX (no man's world)");
+  assert.equal((await route.POST(request({ ...body, deadline: '2026-12-24' }))).status, 409);
+  assert.equal((await route.POST(request({ ...body, deadline: null }))).status, 409);
+  formalDeadline = null;
+  assert.equal((await route.POST(request({ ...body, deadline: null }))).status, 200);
+  assert.deepEqual(deleted, [events[0].id]);
  } finally {
   for (const [key, value] of previous) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
  }
@@ -1546,5 +1568,24 @@ test('additive migrations are repeatable and leave unrelated existing data intac
   assert.equal((await db.query(`SELECT "receiptNumber" FROM "SubmissionReceipt" WHERE id='old'`)).rows[0].receiptNumber,'S-OLD');
   await db.exec(`INSERT INTO "SubmissionReceipt" (id,"requestKey","payloadHash","entityType","entityId",quote) VALUES ('new','new-key','hash','ORDER','new-order','{}');`);
   assert.equal((await db.query(`SELECT "receiptNumber" FROM "SubmissionReceipt" WHERE id='new'`)).rows[0].receiptNumber,null);
+ } finally { await db.close(); }
+});
+
+test('separate deadline columns preserve old deadlines and accounting rows', async () => {
+ const { PGlite } = await import('@electric-sql/pglite'); const db = await PGlite.create();
+ try {
+  await db.exec(`
+    CREATE TABLE "Order" (id text primary key, deadline text, "confirmedPrice" int);
+    CREATE TABLE "PaymentRecord" (id text primary key, "orderId" text REFERENCES "Order"(id), amount int);
+    INSERT INTO "Order" VALUES ('old', '2026-12-12', 12300);
+    INSERT INTO "PaymentRecord" VALUES ('receipt', 'old', 12300);
+  `);
+  await db.exec(fs.readFileSync(path.join(root,'prisma/migrations/202612090001_order_deadlines/migration.sql'),'utf8'));
+  assert.deepEqual((await db.query('SELECT * FROM "Order"')).rows,
+    [{ id: 'old', deadline: '2026-12-12', confirmedPrice: 12300, requestedDeadline: null, formalDeadline: null }]);
+  await db.exec(`UPDATE "Order" SET "formalDeadline" = '2026-12-20' WHERE id = 'old'`);
+  assert.deepEqual((await db.query('SELECT deadline, "formalDeadline" FROM "Order"')).rows,
+    [{ deadline: '2026-12-12', formalDeadline: '2026-12-20' }]);
+  assert.deepEqual((await db.query('SELECT * FROM "PaymentRecord"')).rows, [{ id: 'receipt', orderId: 'old', amount: 12300 }]);
  } finally { await db.close(); }
 });

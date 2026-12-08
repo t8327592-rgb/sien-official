@@ -18,6 +18,15 @@ export function orderPaymentTotals(order: AccountingOrder) {
   const remaining = order.confirmedPrice === null ? null : order.confirmedPrice - settled;
   return { cash, remaining, hasPayments: payments.length > 0 };
 }
+
+export function orderPaymentStatus(order: AccountingOrder) {
+  const { cash, remaining, hasPayments } = orderPaymentTotals(order);
+  if (remaining === null) return { label: hasPayments ? "入金記録あり・金額未確定" : "未入金・金額未確定", tone: "pending" } as const;
+  if (remaining < 0) return { label: "超過入金", tone: "warning" } as const;
+  if (remaining === 0) return hasPayments ? { label: "入金済み", tone: "paid" } as const : { label: "支払い不要", tone: "paid" } as const;
+  if (order.confirmedPrice !== null && remaining < order.confirmedPrice) return { label: "一部入金", tone: "warning" } as const;
+  return { label: cash < 0 ? "要入金確認" : "未入金", tone: "pending" } as const;
+}
 export const isRevenue = (order: AccountingOrder) => !order.isTest && !order.revenueOnHold && !["CANCELED", "CANCELLED"].includes(order.status) && order.confirmedPrice !== null && order.revenueAt !== null;
 
 export function accountingSummary(orders: AccountingOrder[], year: number) {

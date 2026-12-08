@@ -48,7 +48,7 @@ export function notificationDetails(record: Order | BusinessContact, quote: Pris
       }).filter(Boolean).join("\n") : record.options;
       add("オプション", options || "なし");
     }
-    add("希望納期", record.deadline); add("支払い方法", record.paymentMethod); add("歌唱キー", record.vocalKey);
+    add("希望納期", record.requestedDeadline ?? record.deadline); add("支払い方法", record.paymentMethod); add("歌唱キー", record.vocalKey);
     add("活動用途", record.activityPurpose); add("ジャンル", record.genre); add("作詞", record.lyricsStatus); add("仮歌", record.vocalGuideStatus);
     add("参考音源の再現度", record.referenceFidelity === "1" ? "基本お任せ" : record.referenceFidelity === "2" ? "雰囲気を参考" : record.referenceFidelity === "3" ? "できるだけ参考音源に近く" : record.referenceFidelity);
     add("素材URL", record.materialsUrl); add("参考URL", record.referenceUrl);

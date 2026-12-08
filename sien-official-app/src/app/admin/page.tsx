@@ -18,7 +18,7 @@ export default async function AdminDashboard() {
   const today = todayInJapan(now);
   const { year } = accountingParts(now);
   const deliveredSince = new Date(Math.max(accountingDate(year, 0).getTime(), now.getTime() - 14 * 24 * 60 * 60 * 1000));
-  const orderSelection = { id: true, clientName: true, companyName: true, songTitle: true, serviceType: true, status: true, deadline: true, createdAt: true } as const;
+  const orderSelection = { id: true, clientName: true, companyName: true, songTitle: true, serviceType: true, status: true, formalDeadline: true, createdAt: true } as const;
 
   const [activeOrders, failedNotificationsCount, recentOrders, deliveredOrders, recentReviews] = await Promise.all([
     prisma.order.findMany({
@@ -47,8 +47,8 @@ export default async function AdminDashboard() {
   ];
   const upcomingOrders = activeOrders
     .flatMap(order => {
-      const deadline = confirmedDeadline(order.deadline);
-      return deadline ? [{ ...order, deadline }] : [];
+      const formalDeadline = confirmedDeadline(order.formalDeadline);
+      return formalDeadline ? [{ ...order, formalDeadline }] : [];
     })
     .sort(compareOrderDeadlines)
     .slice(0, 5);
@@ -113,8 +113,8 @@ export default async function AdminDashboard() {
             <ul className="divide-y divide-stone-100 border-t border-stone-100">
               {upcomingOrders.map(order => {
                 const status = normalizeOrderStatus(order.status);
-                const overdue = order.deadline < today;
-                const todayDeadline = order.deadline === today;
+                const overdue = order.formalDeadline < today;
+                const todayDeadline = order.formalDeadline === today;
                 return (
                   <li key={order.id}>
                     <Link href={`/admin/orders/${order.id}`} className="-mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg px-1 py-2.5 hover:bg-stone-50 sm:-mx-2 sm:grid-cols-[minmax(0,1fr)_auto_5rem] sm:gap-x-4 sm:px-2">
@@ -125,7 +125,7 @@ export default async function AdminDashboard() {
                       <span className="text-right text-sm tabular-nums">
                         {overdue && <span className="block font-semibold text-red-700">期限超過</span>}
                         {todayDeadline && <span className="block font-semibold text-orange-800">今日締切</span>}
-                        <time dateTime={order.deadline} className={overdue || todayDeadline ? "text-xs text-stone-600" : "font-medium text-stone-700"}>{order.deadline.replaceAll("-", "/")}</time>
+                        <time dateTime={order.formalDeadline} className={overdue || todayDeadline ? "text-xs text-stone-600" : "font-medium text-stone-700"}>{order.formalDeadline.replaceAll("-", "/")}</time>
                       </span>
                       <span className={`mt-1 w-fit rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap sm:mt-0 sm:justify-self-end ${ORDER_STATUS_COLORS[status] || "border-stone-200 text-stone-600"}`}>{ORDER_STATUS_LABELS[status] || status}</span>
                     </Link>

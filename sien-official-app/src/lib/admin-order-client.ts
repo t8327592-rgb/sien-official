@@ -25,14 +25,14 @@ export async function patchAdminOrder(id: string, body: object): Promise<OrderRe
   return data.order;
 }
 
-export async function syncAdminDeadline(orderId: string, deadline: string) {
+export async function syncAdminDeadline(orderId: string, deadline: string | null) {
   const response = await fetch("/api/admin/calendar/sync", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, deadline }),
     signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.success) throw new Error("納期は保存しましたが、カレンダー同期に失敗しました。詳細画面から再試行してください。");
-  return data.synced === false ? "納期を保存しました（カレンダー連携は未設定です）" : "納期を保存し、カレンダーに同期しました";
+  if (!response.ok || !data?.success) throw new Error("納期は保存しましたが、" + (data?.error || "カレンダー同期に失敗しました。"));
+  return data.synced === false ? "カレンダー連携は未設定です" : deadline ? "カレンダーに同期しました" : "カレンダーの納期を取り消しました";
 }
 
 export async function setClientRepeater(id: string, isRepeater: boolean): Promise<string[]> {

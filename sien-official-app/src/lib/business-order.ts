@@ -11,7 +11,7 @@ export function businessOrderData(contact: BusinessContact, isTest = false) {
     contactMethod: "EMAIL",
     serviceType: contact.inquiryType.includes("MIX") ? "MIX" : contact.inquiryType.includes("楽曲制作") ? "ORIGINAL" : "BUSINESS",
     songTitle: contact.inquiryType,
-    deadline: contact.deadline,
+    requestedDeadline: contact.deadline,
     message: contact.message,
     status: contact.status === "CANCELLED" ? "CANCELED" : contact.status,
     price: contact.estimatedPrice,

@@ -4,6 +4,9 @@ import { BusinessOrderDetails, BusinessOrderIntake } from "@/components/admin/Bu
 import { orderFilterUrl, parseOrderFilters, todayInJapan } from "@/lib/admin-order-filters";
 import { loadOrderSales } from "@/lib/admin-order-sales";
 import { fixedRevenueOptions } from "@/lib/order-revenue";
+import { mixRequestSummary } from "@/lib/mix-intake-summary";
+import { orderQuoteBasis } from "@/lib/order-quote";
+import { estimateTotals, validateEstimate } from "@/lib/estimates";
 
 export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
@@ -29,13 +32,35 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   if (listParams.tests === "all" || listParams.tests === "only") listUrl.searchParams.set("tests", listParams.tests);
   if (from === undefined && order.isTest) listUrl.searchParams.set("tests", "only");
 
-  const [sales, options] = await Promise.all([
+  const [sales, options, receipt, latestEstimate] = await Promise.all([
     loadOrderSales([id]),
     prisma.option.findMany({ where: { isActive: true, category: { in: [order.serviceType, "COMMON"] } }, orderBy: [{ orderIndex: "asc" }, { id: "asc" }], select: { id: true, name: true, priceText: true } }),
+    prisma.submissionReceipt.findUnique({ where: { entityType_entityId: { entityType: "ORDER", entityId: id } }, select: { quote: true, termsVersion: true, consentedAt: true } }),
+    prisma.estimate.findFirst({
+      where: { orders: { some: { orderId: id } } },
+      orderBy: [{ createdAt: "desc" }, { revision: "desc" }],
+      select: { id: true, content: true, _count: { select: { orders: true } } },
+    }),
   ]);
+  const quote = receipt?.quote;
+  const mixIntake = order.serviceType === "MIX" && !tracks.length && quote && typeof quote === "object" && !Array.isArray(quote)
+    ? { summary: mixRequestSummary(quote.mixRequest), review: quote.mixReview === true } : undefined;
+  let savedDiscount: { amount: number; shared: boolean; estimateId: string } | undefined;
+  if (latestEstimate) {
+    try {
+      const { discount } = estimateTotals(validateEstimate(latestEstimate.content));
+      if (discount > 0) savedDiscount = { amount: discount, shared: latestEstimate._count.orders > 1, estimateId: latestEstimate.id };
+    } catch {
+      // An older snapshot can still be reached from the saved estimate list.
+    }
+  }
 
-  return <OrderDetailEditor key={id} initialOrder={order} sale={sales[id]} tracks={tracks}
+  return <OrderDetailEditor key={id} initialOrder={order} sale={sales[id]} tracks={tracks} mixIntake={mixIntake}
     availableOptions={fixedRevenueOptions(order, options)} backHref={listUrl.pathname + listUrl.search} today={todayInJapan()}
+    intakeQuoteBasis={orderQuoteBasis(quote, { basePrice: null, optionPrice: null })}
+    consent={receipt ? { termsVersion: receipt.termsVersion, consentedAt: receipt.consentedAt } : null}
+    savedDiscount={savedDiscount}
+    businessRequestedDeadline={businessContact?.deadline}
     businessBudget={businessContact?.budget}
     businessIntake={businessContact && <BusinessOrderIntake contact={businessContact} />}
     businessManagement={businessContact && <BusinessOrderDetails key={businessContact.updatedAt.toISOString()} orderId={id} contact={businessContact} />}

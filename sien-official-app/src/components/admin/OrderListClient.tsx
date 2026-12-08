@@ -180,12 +180,12 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
       const value = field === "price" ? parseAdminMoney(editValue) : editValue.trim() || null;
       const body = field === "price"
         ? { price: value, quoteBasis: quoteBasisFor(order)?.amount ?? null, previousPrice: order.price }
-        : { deadline: value };
+        : { formalDeadline: value };
       const updated = await patchAdminOrder(orderId, body);
       setOrders(prev => prev.map(o => o.id === orderId ? updated : o));
       setEditingField(null);
       toast.success("保存しました");
-      if (field === "deadline" && typeof value === "string") {
+      if (field === "deadline" && (typeof value === "string" || value === null)) {
         try { toast.success(await syncAdminDeadline(orderId, value)); }
         catch (error) { toast.error(error instanceof Error ? error.message : "納期は保存しましたが、カレンダー同期に失敗しました"); }
       }
@@ -494,7 +494,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
                   </div>
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-slate-500 font-bold">納期</span>
-                    <div role="button" tabIndex={0} aria-label="納期・金額を編集" onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }} onClick={(e) => startEditing(order.id, 'deadline', order.deadline, e)} className="cursor-pointer hover:bg-slate-50 px-2 py-1 -mr-2 rounded transition-colors text-right">
+                    <div role="button" tabIndex={0} aria-label="正式納期を編集" onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }} onClick={(e) => startEditing(order.id, 'deadline', order.formalDeadline, e)} className="cursor-pointer hover:bg-slate-50 px-2 py-1 -mr-2 rounded transition-colors text-right">
                       {editingField?.orderId === order.id && editingField?.field === 'deadline' ? (
                         <><input aria-label="納期" disabled={isSaving}
                           type="date"
@@ -514,7 +514,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
                           className="border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-right w-32"
                          />{editActions()}</>
                       ) : (
-                        <span className="text-slate-700 underline decoration-slate-300 decoration-dashed underline-offset-4">{order.deadline || <span className="text-slate-400 font-normal">未定</span>}</span>
+                        <span className="text-slate-700 underline decoration-slate-300 decoration-dashed underline-offset-4">{order.formalDeadline || <span className="text-slate-600 font-normal">未設定{order.deadline && <span className="block wrap-anywhere text-xs">旧登録 {order.deadline}</span>}</span>}</span>
                       )}
                     </div>
                   </div>
@@ -631,7 +631,7 @@ export function OrderListClient({ initialOrders, trackTitles = {}, quoteBases = 
                     <td className="py-3 px-4 text-slate-600 text-xs font-medium wrap-anywhere">
                       {order.planId || (order.serviceType === "MIX" ? "MIX・マスタリング" : order.serviceType === "ORIGINAL" ? "オリジナル楽曲制作" : order.serviceType === "GUIDE" ? "ボーカルガイド" : "法人のお問い合わせ")}
                     </td>
-                    <td role="button" tabIndex={0} aria-label="納期・金額を編集" onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }} className="py-3 px-4 text-slate-700 text-xs cursor-text" onClick={(e) => startEditing(order.id, 'deadline', order.deadline, e)}>
+                    <td role="button" tabIndex={0} aria-label="正式納期を編集" onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }} className="py-3 px-4 text-slate-700 text-xs cursor-text" onClick={(e) => startEditing(order.id, 'deadline', order.formalDeadline, e)}>
                       {editingField?.orderId === order.id && editingField?.field === 'deadline' ? (
                         <><input aria-label="納期" disabled={isSaving}
                           type="date"

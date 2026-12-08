@@ -190,7 +190,9 @@ model Order {
   referenceFidelity String?  // リファレンス再現度 (1, 2, 3)
   materialsUrl      String?  // 素材アップロードURL
   paymentMethod     String?  // お支払い方法
-  deadline          String?  // 希望納期
+  deadline          String?  // 旧仕様の納期。入力元を区別できないため保管のみ。
+  requestedDeadline String?  // 依頼者の希望納期（自由記述）
+  formalDeadline    String?  // 管理者が確定した納期（YYYY-MM-DD、日本時間）
   message           String?  // 自由記述 (要望など)
   activityPurpose   String?  // 活動用途
   genre             String?  // 希望ジャンル (オリジナル用)

@@ -3,7 +3,7 @@ import { ApiError, emailField } from "@/lib/api-input";
 import { normalizeOrderStatus, ORDER_STATUS_OPTIONS } from "@/lib/order-status";
 import { normalizePaymentMethod, ADMIN_PAYMENT_OPTIONS } from "@/lib/order-payment";
 
-type EditableField = "status" | "price" | "basePrice" | "optionPrice" | "paymentMethod" | "deadline" | "serviceType" | "planId" | "songTitle" | "vocalKey" | "genre" | "lyricsStatus" | "vocalGuideStatus" | "referenceFidelity" | "options" | "message" | "clientName" | "clientEmail" | "twitterId" | "discordId" | "isRepeater" | "isArchived" | "companyName";
+type EditableField = "status" | "price" | "basePrice" | "optionPrice" | "paymentMethod" | "formalDeadline" | "serviceType" | "planId" | "songTitle" | "vocalKey" | "genre" | "lyricsStatus" | "vocalGuideStatus" | "referenceFidelity" | "options" | "message" | "clientName" | "clientEmail" | "twitterId" | "discordId" | "isRepeater" | "isArchived" | "companyName";
 export type AdminOrderUpdate = Partial<Pick<Order, EditableField>>;
 const TEXT_FIELDS = {
   companyName: ["会社名", 120],
@@ -20,7 +20,7 @@ function optionalText(value: unknown, label: string, max: number): string | null
 }
 export function validateAdminOrderUpdate(body: Record<string, unknown>): AdminOrderUpdate {
   const data: AdminOrderUpdate = {};
-  const allowed = new Set([...Object.keys(TEXT_FIELDS), "status", "serviceType", "paymentMethod", "deadline", "referenceFidelity", "clientName", "clientEmail", "isRepeater", "isArchived", "price", "basePrice", "optionPrice"]);
+  const allowed = new Set([...Object.keys(TEXT_FIELDS), "status", "serviceType", "paymentMethod", "deadline", "formalDeadline", "referenceFidelity", "clientName", "clientEmail", "isRepeater", "isArchived", "price", "basePrice", "optionPrice"]);
   if (Object.keys(body).some(key => !allowed.has(key))) invalid("更新項目");
   for (const key of Object.keys(TEXT_FIELDS) as (keyof typeof TEXT_FIELDS)[]) {
     const [label, max] = TEXT_FIELDS[key];
@@ -47,13 +47,14 @@ export function validateAdminOrderUpdate(body: Record<string, unknown>): AdminOr
     if (value !== null && !["1", "2", "3"].includes(value)) invalid("参考曲との近さ");
     data.referenceFidelity = value;
   }
-  if (body.deadline !== undefined) {
-    const value = optionalText(body.deadline, "納期", 10);
+  if (body.formalDeadline !== undefined || body.deadline !== undefined) {
+    if (body.formalDeadline !== undefined && body.deadline !== undefined) invalid("正式納期");
+    const value = optionalText(body.formalDeadline === undefined ? body.deadline : body.formalDeadline, "正式納期", 10);
     if (value !== null) {
       const date = new Date(value + "T00:00:00Z");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) invalid("納期の日付");
     }
-    data.deadline = value;
+    data.formalDeadline = value;
   }
   if (body.clientName !== undefined) {
     const value = optionalText(body.clientName, "お名前", 100);

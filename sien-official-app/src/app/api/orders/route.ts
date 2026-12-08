@@ -106,6 +106,7 @@ export async function POST(request: Request) {
     }
 
     const trackRows = tracks.map((track, index) => ({ position: index + 1, songTitle: track.songTitle || "未定", planName: track.quote.plan.name, options: track.options, materialsUrl: track.materialsUrl, referenceUrl: track.referenceUrl, details: { ...track.details, note: track.note }, price: track.quote.price }));
+    const { deadline: requestedDeadline, ...firstDetails } = first.details;
     const receiptQuote = {
       ...first.quote, basePrice, optionPrice, price, hasConsultation,
       ...(grouped ? { tracks: trackRows.map((row, index) => ({ ...row, basePrice: tracks[index].quote.basePrice, optionPrice: tracks[index].quote.optionPrice })) } : {}),
@@ -128,7 +129,8 @@ export async function POST(request: Request) {
         materialsUrl: first.materialsUrl,
         paymentMethod,
         message,
-        ...first.details,
+        ...firstDetails,
+        requestedDeadline: requestedDeadline || null,
         price,
         basePrice,
         optionPrice,
