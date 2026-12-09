@@ -194,6 +194,7 @@ model Order {
   requestedDeadline String?  // 依頼者の希望納期（自由記述）
   formalDeadline    String?  // 管理者が確定した納期（YYYY-MM-DD、日本時間）
   message           String?  // 自由記述 (要望など)
+  intakeNotes       String?  // 管理者が電話やDMなどで聴取した追加内容
   activityPurpose   String?  // 活動用途
   genre             String?  // 希望ジャンル (オリジナル用)
   lyricsStatus      String?  // 作詞の有無 (オリジナル用)

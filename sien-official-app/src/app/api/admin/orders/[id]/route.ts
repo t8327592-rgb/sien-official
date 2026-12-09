@@ -14,17 +14,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     const { id } = await params;
     const body = await readJson(request);
-    const { quoteBasis, previousPrice, ...fields } = body;
+    const { quoteBasis, previousPrice, intakeNotesVersion, ...fields } = body;
     const savingQuote = quoteBasis !== undefined;
     if (savingQuote && (Object.keys(fields).length !== 1 || fields.price === undefined || previousPrice === undefined)) {
       throw new ApiError(400, "見積もりの入力を確認してください。");
     }
-    const update = validateAdminOrderUpdate(savingQuote ? fields : body);
+    if (intakeNotesVersion !== undefined && (typeof intakeNotesVersion !== "string" || Object.keys(fields).length !== 1 || fields.intakeNotes === undefined || savingQuote)) {
+      throw new ApiError(400, "追加の聴取内容を確認してください。");
+    }
+    const update = validateAdminOrderUpdate(savingQuote || intakeNotesVersion !== undefined ? fields : body);
     const { status, clientEmail, twitterId, clientName, isRepeater } = update;
 
     const currentOrder = await prisma.order.findUnique({ where: { id } });
     if (!currentOrder) {
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
+    }
+    if (typeof intakeNotesVersion === "string" && intakeNotesVersion !== currentOrder.updatedAt.toISOString()) {
+      if (update.intakeNotes === currentOrder.intakeNotes) return NextResponse.json({ success: true, order: currentOrder });
+      throw new ApiError(409, "依頼が更新されています。入力したメモを控え、再読み込みしてから保存してください。");
     }
 
     if (savingQuote) {

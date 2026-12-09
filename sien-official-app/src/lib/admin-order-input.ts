@@ -3,13 +3,14 @@ import { ApiError, emailField } from "@/lib/api-input";
 import { normalizeOrderStatus, ORDER_STATUS_OPTIONS } from "@/lib/order-status";
 import { normalizePaymentMethod, ADMIN_PAYMENT_OPTIONS } from "@/lib/order-payment";
 
-type EditableField = "status" | "price" | "basePrice" | "optionPrice" | "paymentMethod" | "formalDeadline" | "serviceType" | "planId" | "songTitle" | "vocalKey" | "genre" | "lyricsStatus" | "vocalGuideStatus" | "referenceFidelity" | "options" | "message" | "clientName" | "clientEmail" | "twitterId" | "discordId" | "isRepeater" | "isArchived" | "companyName";
+type EditableField = "status" | "price" | "basePrice" | "optionPrice" | "paymentMethod" | "formalDeadline" | "serviceType" | "planId" | "songTitle" | "vocalKey" | "genre" | "lyricsStatus" | "vocalGuideStatus" | "referenceFidelity" | "options" | "message" | "intakeNotes" | "clientName" | "clientEmail" | "twitterId" | "discordId" | "isRepeater" | "isArchived" | "companyName";
 export type AdminOrderUpdate = Partial<Pick<Order, EditableField>>;
 const TEXT_FIELDS = {
   companyName: ["会社名", 120],
   planId: ["プラン", 300], songTitle: ["曲名", 300], vocalKey: ["歌唱キー", 120],
   genre: ["ジャンル", 300], lyricsStatus: ["作詞", 300], vocalGuideStatus: ["仮歌", 300],
   options: ["オプション", 5000], message: ["メッセージ", 10000], twitterId: ["XのID", 120], discordId: ["DiscordのID", 120],
+  intakeNotes: ["追加の聴取内容", 5000],
 } as const;
 
 function invalid(field: string): never { throw new ApiError(400, `${field}の入力を確認してください。`); }

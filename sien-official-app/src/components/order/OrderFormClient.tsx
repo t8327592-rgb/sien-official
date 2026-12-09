@@ -133,7 +133,8 @@ export default function OrderFormClient({ initialPlans, initialOptions = [], sit
     setExtraTracks(tracks => tracks.map(track => ({ ...track, planId, optionIds: [], cutSeconds: {}, vocalGuideStatus: "不要" })));
   }
 
-  const quantitiesFor = (ids: string[], seconds: Record<string, number>) => Object.fromEntries(initialOptions.filter(option => ids.includes(option.id) && option.name.includes("カットアップ")).map(option => [option.id, Math.ceil((seconds[option.id] || 10) / 10)]));
+  const durationsFor = (ids: string[], seconds: Record<string, number>) => Object.fromEntries(initialOptions.filter(option => ids.includes(option.id) && option.name.includes("カットアップ")).map(option => [option.id, seconds[option.id] ?? 10]));
+  const quantitiesFor = (ids: string[], seconds: Record<string, number>) => Object.fromEntries(Object.entries(durationsFor(ids, seconds)).map(([id, duration]) => [id, Math.ceil((duration || 10) / 10)]));
   const optionQuantities = quantitiesFor(selectedOptions, cutSeconds);
   const estimate = calculateOrderPrice(selectedPlanObj ?? { price: null }, initialOptions.filter(o => selectedOptions.includes(o.id)), optionQuantities);
   const sale = autumnSaleActive && formData.serviceType === "MIX";
@@ -188,9 +189,11 @@ export default function OrderFormClient({ initialPlans, initialOptions = [], sit
       planId: formData.planId,
       optionIds: selectedOptions,
       optionQuantities,
+      optionDurations: durationsFor(selectedOptions, cutSeconds),
       ...(extraTracks.length ? { extraTracks: extraTracks.map(track => ({
         ...Object.fromEntries((Object.keys(emptyTrackFields) as (keyof typeof emptyTrackFields)[]).map(field => [field, track[field]])),
         planId: track.planId, optionIds: track.optionIds, optionQuantities: quantitiesFor(track.optionIds, track.cutSeconds),
+        optionDurations: durationsFor(track.optionIds, track.cutSeconds),
       })) } : {}),
       ...(sale ? { autumnSaleVersion: salePolicyVersion } : {}),
       lyricsStatus: finalLyricsStatus

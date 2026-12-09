@@ -184,19 +184,19 @@ export function OrderFinanceEditor({ order, availableOptions, today, breakdown, 
     </section>
 
     <details name="order-finance-tools" className="group/rates mt-2.5 border-t border-stone-200">
-      <summary className={summary}>料金・内訳を編集<ChevronDown className="size-4 shrink-0 text-stone-600 group-open/rates:rotate-180" aria-hidden="true" /></summary>
+      <summary className={summary}>料金の詳細設定<ChevronDown className="size-4 shrink-0 text-stone-600 group-open/rates:rotate-180" aria-hidden="true" /></summary>
       <div className="space-y-3 pb-3">
         {rateEdits}
         {simpleConfirmation && <form className="space-y-2 border-t border-stone-100 pt-2.5" onSubmit={event => void submitConfirmation(event, null)}>
           <fieldset disabled={busy}>{amountInput}</fieldset>
           <button disabled={busy} className={secondary}>確定金額を保存</button>
         </form>}
-        <form aria-label="追加料金を設定" className="space-y-2.5 border-t border-stone-200 pt-2.5" onSubmit={async event => {
+        <form aria-label="計上時の追加料金を設定" className="space-y-2.5 border-t border-stone-200 pt-2.5" onSubmit={async event => {
           event.preventDefault();
           try { await save({ action: "adjust", optionIds, extra: parseAdminMoney(extra) ?? 0 }); }
           catch (error) { reportError(error); }
         }}>
-          <h4 className="text-[13px] font-semibold text-stone-900">追加料金</h4>
+          <h4 className="text-[13px] font-semibold text-stone-900">計上時の追加料金</h4>
           {options.length > 0 && <fieldset disabled={busy} className="space-y-1"><legend className="pb-1 text-sm font-semibold">追加オプション</legend>
             {options.map(option => <label key={option.id} className="flex items-center gap-2 py-1 text-sm">
               <input type="checkbox" checked={optionIds.includes(option.id)} onChange={e => setOptionIds(e.target.checked ? [...optionIds, option.id] : optionIds.filter(id => id !== option.id))} />

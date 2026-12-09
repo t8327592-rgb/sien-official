@@ -12,6 +12,7 @@ import { requestIdentity } from "@/lib/request-identity";
 import { audioDeadline, autumnSale, isAutumnMixSale, salePolicyVersion, salePrice } from "@/config/autumn-sale";
 import { saleCampaignSnapshot, saleClock } from "@/lib/autumn-sale";
 import { emptyTrackFields, isPackagePlan, MAX_ORDER_TRACKS } from "@/lib/order-tracks";
+import { isCutupDuration } from "@/lib/order-option-durations";
 
 async function quoteTrack(body: Record<string, unknown>, serviceType: string, sale: boolean) {
   const selectedPlanId = textField(body, "planId", true, 150);
@@ -25,6 +26,17 @@ async function quoteTrack(body: Record<string, unknown>, serviceType: string, sa
   const selectedOptions = await prisma.option.findMany({ where: { id: { in: ids as string[] }, isActive: true, category: { in: [serviceType, "COMMON"] } } });
   if (selectedOptions.length !== ids.length) throw new ApiError(400, "オプションが変更されています。ページを再読み込みしてください。");
   const quantities = validateOptionQuantities(body.optionQuantities, selectedOptions);
+  const durations = body.optionDurations;
+  if (durations !== undefined && (!durations || typeof durations !== "object" || Array.isArray(durations))) {
+    throw new ApiError(400, "カットアップの長さを確認してください（1〜3600秒）。");
+  }
+  const cutupDurations = Object.entries(durations ?? {}).map(([id, seconds]) => {
+    const option = selectedOptions.find(option => option.id === id);
+    if (!option?.name.includes("カットアップ") || !isCutupDuration(seconds) || Math.ceil(seconds / 10) !== quantities[id]) {
+      throw new ApiError(400, "カットアップの長さと数量を確認してください（1〜3600秒）。");
+    }
+    return { name: option.name, seconds };
+  });
   const campaigns = sale || serviceType === "GUIDE" ? [] : await prisma.campaign.findMany({ where: { isActive: true, targetPlanId: plan.id } });
   const planPrice = currentPlanCampaign(plan.id, campaigns)?.campaignPrice ?? plan.price;
   const estimate = calculateOrderPrice({ price: planPrice, hasConsultation: "hasConsultation" in plan && plan.hasConsultation }, selectedOptions, quantities);
@@ -37,7 +49,7 @@ async function quoteTrack(body: Record<string, unknown>, serviceType: string, sa
     songTitle: songTitle || (sale ? "未定" : ""), materialsUrl, referenceUrl, contact: { twitterId, discordId, contactMethod, paymentMethod },
     details: { ...details, vocalGuideStatus: serviceType === "ORIGINAL" ? vocalGuideFromOptions(fields.vocalGuideStatus, selectedOptions) : "不要" },
     options: selectedOptions.map(o => o.name + " (" + o.priceText + ")" + (quantities[o.id] ? ` ×${quantities[o.id]}単位（10秒/単位）` : "")).join(", "),
-    quote: { plan: { id: plan.id, name: plan.name, price: planPrice, period: plan.period, revisions: plan.revisions }, options: selectedOptions.map(o => ({ id: o.id, name: o.name, priceText: o.priceText, quantity: quantities[o.id] ?? 1 })), basePrice, optionPrice: total - basePrice, price: estimate.hasConsultation ? null : total, hasConsultation: estimate.hasConsultation },
+    quote: { plan: { id: plan.id, name: plan.name, price: planPrice, period: plan.period, revisions: plan.revisions }, options: selectedOptions.map(o => ({ id: o.id, name: o.name, priceText: o.priceText, quantity: quantities[o.id] ?? 1 })), basePrice, optionPrice: total - basePrice, price: estimate.hasConsultation ? null : total, hasConsultation: estimate.hasConsultation, ...(cutupDurations.length ? { cutupDurations } : {}) },
     normalTotal: estimate.total,
   };
 }
@@ -56,7 +68,7 @@ export async function POST(request: Request) {
     if (!["MIX", "ORIGINAL", "GUIDE"].includes(serviceType)) throw new ApiError(400, "サービスを選択してください。");
     const intent = body.intent === undefined ? "ORDER" : enumField(body, "intent", ["ORDER", "CONSULTATION"]);
     const extras = body.extraTracks ?? [];
-    const trackKeys = new Set([...Object.keys(emptyTrackFields), "planId", "optionIds", "optionQuantities"]);
+    const trackKeys = new Set([...Object.keys(emptyTrackFields), "planId", "optionIds", "optionQuantities", "optionDurations"]);
     if (!Array.isArray(extras) || extras.length >= MAX_ORDER_TRACKS || (intent === "CONSULTATION" && extras.length) || extras.some(track => !track || typeof track !== "object" || Array.isArray(track) || Object.keys(track).some(key => !trackKeys.has(key)))) {
       throw new ApiError(400, `申し込める楽曲は1〜${MAX_ORDER_TRACKS}曲です。曲ごとの入力内容を確認してください。`);
     }
@@ -105,7 +117,7 @@ export async function POST(request: Request) {
       await updateAllClientOrdersToRepeater(clientEmail, twitterId);
     }
 
-    const trackRows = tracks.map((track, index) => ({ position: index + 1, songTitle: track.songTitle || "未定", planName: track.quote.plan.name, options: track.options, materialsUrl: track.materialsUrl, referenceUrl: track.referenceUrl, details: { ...track.details, note: track.note }, price: track.quote.price }));
+    const trackRows = tracks.map((track, index) => ({ position: index + 1, songTitle: track.songTitle || "未定", planName: track.quote.plan.name, options: track.options, materialsUrl: track.materialsUrl, referenceUrl: track.referenceUrl, details: { ...track.details, note: track.note, ...(track.quote.cutupDurations ? { cutupDurations: track.quote.cutupDurations } : {}) }, price: track.quote.price }));
     const { deadline: requestedDeadline, ...firstDetails } = first.details;
     const receiptQuote = {
       ...first.quote, basePrice, optionPrice, price, hasConsultation,

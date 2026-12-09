@@ -1571,21 +1571,22 @@ test('additive migrations are repeatable and leave unrelated existing data intac
  } finally { await db.close(); }
 });
 
-test('separate deadline columns preserve old deadlines and accounting rows', async () => {
+test('deadline and intake note columns preserve old requests and accounting rows', async () => {
  const { PGlite } = await import('@electric-sql/pglite'); const db = await PGlite.create();
  try {
   await db.exec(`
-    CREATE TABLE "Order" (id text primary key, deadline text, "confirmedPrice" int);
+    CREATE TABLE "Order" (id text primary key, deadline text, "confirmedPrice" int, message text);
     CREATE TABLE "PaymentRecord" (id text primary key, "orderId" text REFERENCES "Order"(id), amount int);
-    INSERT INTO "Order" VALUES ('old', '2026-12-12', 12300);
+    INSERT INTO "Order" VALUES ('old', '2026-12-12', 12300, '受付フォームからのご要望');
     INSERT INTO "PaymentRecord" VALUES ('receipt', 'old', 12300);
   `);
   await db.exec(fs.readFileSync(path.join(root,'prisma/migrations/202612090001_order_deadlines/migration.sql'),'utf8'));
+  await db.exec(fs.readFileSync(path.join(root,'prisma/migrations/202612100001_order_intake_notes/migration.sql'),'utf8'));
   assert.deepEqual((await db.query('SELECT * FROM "Order"')).rows,
-    [{ id: 'old', deadline: '2026-12-12', confirmedPrice: 12300, requestedDeadline: null, formalDeadline: null }]);
-  await db.exec(`UPDATE "Order" SET "formalDeadline" = '2026-12-20' WHERE id = 'old'`);
-  assert.deepEqual((await db.query('SELECT deadline, "formalDeadline" FROM "Order"')).rows,
-    [{ deadline: '2026-12-12', formalDeadline: '2026-12-20' }]);
+    [{ id: 'old', deadline: '2026-12-12', confirmedPrice: 12300, message: '受付フォームからのご要望', requestedDeadline: null, formalDeadline: null, intakeNotes: null }]);
+  await db.exec(`UPDATE "Order" SET "formalDeadline" = '2026-12-20', "intakeNotes" = '電話での追加条件' WHERE id = 'old'`);
+  assert.deepEqual((await db.query('SELECT deadline, "formalDeadline", message, "intakeNotes" FROM "Order"')).rows,
+    [{ deadline: '2026-12-12', formalDeadline: '2026-12-20', message: '受付フォームからのご要望', intakeNotes: '電話での追加条件' }]);
   assert.deepEqual((await db.query('SELECT * FROM "PaymentRecord"')).rows, [{ id: 'receipt', orderId: 'old', amount: 12300 }]);
  } finally { await db.close(); }
 });

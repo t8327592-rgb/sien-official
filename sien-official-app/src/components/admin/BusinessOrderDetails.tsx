@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { BusinessRecord } from "@/lib/admin-types";
 import { accountingParts } from "@/lib/admin-finance";
+import { intakeText } from "@/components/admin/OrderIntakeFields";
 
 const dateString = (value: Date | string | null) => {
   if (!value) return "";
@@ -14,20 +15,29 @@ const yen = (value: number | null) => value === null ? null : value.toLocaleStri
 const card = "rounded-xl border border-stone-200 bg-white p-4 sm:p-5";
 const input = "mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-base";
 
-export function BusinessOrderIntake({ contact }: { contact: BusinessRecord }) {
+export function BusinessOrderIntake({ contact, current }: { contact: BusinessRecord; current: { companyName: string | null; clientName: string; clientEmail: string; message: string | null } }) {
   const fields = [
-    ["会社名", contact.companyName], ["担当者", contact.contactName], ["メール", contact.email], ["問い合わせ種別", contact.inquiryType],
-    ["ご予算", contact.budget], ["希望納期", contact.deadline], ["旧見積金額", yen(contact.estimatedPrice)],
+    ["会社名", contact.companyName !== current.companyName && contact.companyName],
+    ["担当者", contact.contactName !== current.clientName && contact.contactName],
+    ["メール", contact.email !== current.clientEmail && contact.email],
+  ] as const;
+  const accounting = [
+    ["旧見積金額", yen(contact.estimatedPrice)],
     ["旧確定金額", yen(contact.finalPrice)], ["旧入金状況（参考）", contact.paymentStatus],
   ];
-  return <section className={card}>
-    <details>
-      <summary className="min-h-11 cursor-pointer py-2 font-bold text-stone-900">法人の元のお問い合わせ</summary>
-      <dl className="mt-2 grid gap-3 text-sm sm:grid-cols-2">
-        {fields.filter(([, value]) => value).map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[13px] text-stone-600">{label}</dt><dd className="mt-1 wrap-anywhere text-stone-900">{value}</dd></div>)}
-        <div className="min-w-0 sm:col-span-2"><dt className="text-[13px] text-stone-600">お問い合わせ内容</dt><dd className="mt-1 leading-relaxed wrap-anywhere whitespace-pre-wrap text-stone-900">{contact.message}</dd></div>
+  return <section className="mt-4 border-t border-stone-200 pt-3">
+    <h3 className="text-sm font-bold text-stone-900">法人の受付情報</h3>
+    <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+      <div><dt className="text-xs text-stone-600">問い合わせ種別</dt><dd className="mt-0.5 text-[15px] font-medium wrap-anywhere text-stone-950">{contact.inquiryType}</dd></div>
+      {fields.filter(([, value]) => value).map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-stone-600">受付時の{label}</dt><dd className="mt-0.5 text-[15px] font-medium wrap-anywhere text-stone-950">{value}</dd></div>)}
+      {contact.message !== current.message && <div className="min-w-0 space-y-1.5 sm:col-span-2"><dt className="text-[13px] font-semibold text-stone-700">受付時のお問い合わせ内容</dt><dd className={intakeText}>{contact.message}</dd></div>}
+    </dl>
+    {accounting.some(([, value]) => value) && <details className="mt-2">
+      <summary className="min-h-9 cursor-pointer py-2 text-[13px] font-semibold text-stone-700">旧会計情報</summary>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+        {accounting.filter(([, value]) => value).map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-stone-600">{label}</dt><dd className="mt-0.5 wrap-anywhere text-stone-900">{value}</dd></div>)}
       </dl>
-    </details>
+    </details>}
     {(contact.lastContactedAt || contact.history) && <div className="mt-3 space-y-2 border-t border-stone-100 pt-3 text-sm text-stone-700">
       <h3 className="font-bold text-stone-900">対応履歴</h3>
       {contact.lastContactedAt && <p>最終対応日 {dateString(contact.lastContactedAt)}</p>}

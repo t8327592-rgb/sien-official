@@ -20,16 +20,18 @@ export function OrderAssetLink({ label, url, context }: { label: string; url: st
   const canOpen = URL.canParse(href) && ["http:", "https:"].includes(new URL(href).protocol);
   const name = context ? `${context}の${label}` : label;
 
-  return <div className="flex min-w-0 items-center gap-2 py-1.5 sm:gap-3">
-    <span className="min-w-0 flex-1">
+  return <div className="min-w-0 space-y-2">
+    <span className="block min-w-0">
       <span className="block text-sm font-semibold leading-5 text-stone-900">{label}</span>
-      <span className="block truncate text-xs leading-5 text-stone-600" title={href}>{href}</span>
+      <span className="block text-xs leading-5 wrap-anywhere text-stone-600">{href}</span>
     </span>
-    {canOpen && <a href={href} target="_blank" rel="noreferrer" aria-label={`${name}を開く`} className={action + " border border-orange-200 bg-orange-50 text-orange-900 hover:bg-orange-100"}>
-      開く<ExternalLink className="hidden size-3.5 min-[360px]:block" aria-hidden="true" />
-    </a>}
-    <button type="button" aria-label={`${name}のURLをコピー`} onClick={() => void copyOrderText(url)} className={action + " border border-stone-200 text-stone-800 hover:bg-stone-100"}>
-      <Copy className="hidden size-3.5 min-[360px]:block" aria-hidden="true" />コピー
-    </button>
+    <div className="flex flex-wrap gap-1.5">
+      {canOpen && <a href={href} target="_blank" rel="noreferrer" aria-label={`${name}を開く`} className={action + " border border-orange-200 bg-orange-50 text-orange-900 hover:bg-orange-100"}>
+        開く<ExternalLink className="hidden size-3.5 min-[360px]:block" aria-hidden="true" />
+      </a>}
+      <button type="button" aria-label={`${name}のURLをコピー`} onClick={() => void copyOrderText(url)} className={action + " border border-stone-200 text-stone-800 hover:bg-stone-100"}>
+        <Copy className="hidden size-3.5 min-[360px]:block" aria-hidden="true" />コピー
+      </button>
+    </div>
   </div>;
 }

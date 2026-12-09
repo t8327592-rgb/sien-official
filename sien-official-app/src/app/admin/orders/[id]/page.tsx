@@ -43,8 +43,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     }),
   ]);
   const quote = receipt?.quote;
-  const mixIntake = order.serviceType === "MIX" && !tracks.length && quote && typeof quote === "object" && !Array.isArray(quote)
-    ? { summary: mixRequestSummary(quote.mixRequest), review: quote.mixReview === true } : undefined;
+  const quoteDetails = quote && typeof quote === "object" && !Array.isArray(quote) ? quote : undefined;
+  const mixIntake = order.serviceType === "MIX" && !tracks.length && quoteDetails
+    ? { summary: mixRequestSummary(quoteDetails.mixRequest), review: quoteDetails.mixReview === true } : undefined;
   let savedDiscount: { amount: number; shared: boolean; estimateId: string } | undefined;
   if (latestEstimate) {
     try {
@@ -55,14 +56,14 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     }
   }
 
-  return <OrderDetailEditor key={id} initialOrder={order} sale={sales[id]} tracks={tracks} mixIntake={mixIntake}
+  return <OrderDetailEditor key={id} initialOrder={order} sale={sales[id]} tracks={tracks} mixIntake={mixIntake} cutupDurations={quoteDetails?.cutupDurations}
     availableOptions={fixedRevenueOptions(order, options)} backHref={listUrl.pathname + listUrl.search} today={todayInJapan()}
     intakeQuoteBasis={orderQuoteBasis(quote, { basePrice: null, optionPrice: null })}
     consent={receipt ? { termsVersion: receipt.termsVersion, consentedAt: receipt.consentedAt } : null}
     savedDiscount={savedDiscount}
     businessRequestedDeadline={businessContact?.deadline}
     businessBudget={businessContact?.budget}
-    businessIntake={businessContact && <BusinessOrderIntake contact={businessContact} />}
+    businessIntake={businessContact && <BusinessOrderIntake contact={businessContact} current={order} />}
     businessManagement={businessContact && <BusinessOrderDetails key={businessContact.updatedAt.toISOString()} orderId={id} contact={businessContact} />}
   />;
 }

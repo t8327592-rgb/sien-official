@@ -24,6 +24,25 @@ test('Single song, no options, no discount, multiple options and quantity', () =
   content.lines.push({ ...content.lines[0], id: 'opt-a', kind: 'OPTION', name: 'カットアップ', quantity: 6, unitPrice: 2000 }, { ...content.lines[0], id: 'opt-b', kind: 'OPTION', name: 'ライブ音源', quantity: 1, unitPrice: 1000 });
   assert.equal(estimateTotals(content).options, 13000);
 });
+test('Quote increases become a surcharge in new estimates without changing the original options or campaign discount', () => {
+  const { orders, plans, receipts } = estimateFixtures();
+  const order = { ...orders[0], options: 'ボーカルガイド作成', basePrice: 10000, optionPrice: 3000, price: 15000 };
+  const quote = {
+    plan: { ...receipts[0].quote.plan, price: 10000 },
+    options: [{ id: 'guide', name: 'ボーカルガイド作成', priceText: '3,000円' }],
+    price: 13000, basePrice: 10000, optionPrice: 3000,
+  };
+  const draft = createEstimateDraft([order], plans, [{ entityId: order.id, quote }], 'QA');
+  assert.deepEqual(draft.content.lines.map(line => line.unitPrice), [10000, 3000, 2000]);
+  assert.equal(draft.content.lines.at(-1).name, '追加料金');
+  assert.equal(estimateTotals(validateEstimate(draft.content)).total, 15000);
+
+  const campaignOrder = { ...orders[0], price: orders[0].price + 2000 };
+  const campaign = createEstimateDraft([campaignOrder], plans, [receipts[0]], 'QA');
+  assert.equal(estimateTotals(validateEstimate(campaign.content)).total, campaignOrder.price);
+  assert.equal(campaign.content.lines.at(-1).unitPrice, 2000);
+  assert.ok(campaign.content.discount.value > 0);
+});
 test('Fixed and selected discounts; fractional percentages; reject overdiscounts', () => {
   const c = draft().content;
   c.discount = { ...c.discount, mode: 'FIXED', value: 3000, target: 'OPTION', lineIds: [] };
