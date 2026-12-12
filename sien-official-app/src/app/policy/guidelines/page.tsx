@@ -2,7 +2,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 import { CircleCheck, CircleX } from "lucide-react";
 import { Metadata } from "next";
 import { getPlans } from "@/lib/data/cms";
-import { TERMS_VERSION, REVISION_TERMS, DELIVERY_TERMS, CANCELLATION_TERMS, revisionSummary } from "@/lib/contract-terms";
+import { REVISION_TERMS, DELIVERY_TERMS, CANCELLATION_TERMS, revisionSummary } from "@/lib/contract-terms";
 
 export const metadata: Metadata = pageMetadata("/policy/guidelines", {title: "ご依頼に関する留意事項 | Sien-Official"});
 
@@ -11,7 +11,7 @@ export default async function GuidelinesPage() {
   return (
     <div className="container mx-auto py-20 px-4 mt-20 max-w-4xl">
       <h1 className="text-4xl font-bold mb-4 text-center text-slate-800">ご依頼に関する留意事項</h1>
-      <p className="text-center text-slate-500 mb-12">Terms of Service · {TERMS_VERSION} 版</p>
+      <p className="text-center text-slate-500 mb-12">Terms of Service · 2026-12-01 版</p>
 
       <div className="bg-white p-5 sm:p-8 md:p-12 rounded-3xl shadow-sm border border-slate-100 prose prose-slate max-w-none">
         <p className="lead text-slate-600 mb-10">
