@@ -4,6 +4,7 @@ import { FormSubmissionError, submitForm } from "@/lib/form-submission";
 import { useRetryCountdown } from "@/lib/retry-countdown";
 import { useFormDraft } from "@/lib/form-draft";
 import { DraftNotice } from "@/components/order/DraftNotice";
+import { AiPolicyNotice } from "@/components/shared/AiPolicyNotice";
 import { TERMS_VERSION } from "@/lib/contract-terms";
 
 import { useState, useRef, useEffect } from "react";
@@ -231,11 +232,12 @@ export function BusinessContactForm({ onSuccess }: { onSuccess?: (email: string)
         </div>
 
         <div className="pt-8 flex flex-col items-center border-t border-slate-100">
+          <AiPolicyNotice />
           <label htmlFor="businesscontactform-field-8" className="flex items-center justify-center gap-3 cursor-pointer mb-6 text-slate-700 hover:text-slate-900 transition-colors group">
-            <input {...validation.field("businesscontactform-field-8")} id="businesscontactform-field-8" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} required type="checkbox" className="w-5 h-5 text-orange-700 rounded border-slate-300 focus:ring-orange-500 focus:ring-offset-white bg-white" />{validation.message("businesscontactform-field-8")}
+            <input {...validation.field("businesscontactform-field-8")} id="businesscontactform-field-8" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} required type="checkbox" className="shrink-0 w-5 h-5 text-orange-700 rounded border-slate-300 focus:ring-orange-500 focus:ring-offset-white bg-white" />{validation.message("businesscontactform-field-8")}
             <span className="font-bold text-sm md:text-base">
               <a href="/policy/guidelines" target="_blank" rel="noopener noreferrer" className="text-orange-700 hover:text-orange-700 underline underline-offset-4 decoration-orange-500/50 transition-colors mx-1">
-                ご依頼に関する留意事項
+                ご依頼に関する留意事項（AI技術の利用方針を含む）
               </a>
               ・<a href="/policy/privacy" target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">プライバシーポリシー</a>に同意する <span className="text-orange-700 text-[10px] bg-orange-50 px-2 py-0.5 rounded-sm ml-1">必須</span>
             </span>

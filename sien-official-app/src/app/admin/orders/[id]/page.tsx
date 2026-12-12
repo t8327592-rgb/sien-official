@@ -35,14 +35,16 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const [sales, options, receipt, latestEstimate] = await Promise.all([
     loadOrderSales([id]),
     prisma.option.findMany({ where: { isActive: true, category: { in: [order.serviceType, "COMMON"] } }, orderBy: [{ orderIndex: "asc" }, { id: "asc" }], select: { id: true, name: true, priceText: true } }),
-    prisma.submissionReceipt.findUnique({ where: { entityType_entityId: { entityType: "ORDER", entityId: id } }, select: { quote: true, termsVersion: true, consentedAt: true } }),
+    prisma.submissionReceipt.findUnique({ where: { entityType_entityId: businessContact
+      ? { entityType: "BUSINESS", entityId: businessContact.id }
+      : { entityType: "ORDER", entityId: id } }, select: { quote: true, termsVersion: true, consentedAt: true } }),
     prisma.estimate.findFirst({
       where: { orders: { some: { orderId: id } } },
       orderBy: [{ createdAt: "desc" }, { revision: "desc" }],
       select: { id: true, content: true, _count: { select: { orders: true } } },
     }),
   ]);
-  const quote = receipt?.quote;
+  const quote = businessContact ? undefined : receipt?.quote;
   const quoteDetails = quote && typeof quote === "object" && !Array.isArray(quote) ? quote : undefined;
   const mixIntake = order.serviceType === "MIX" && !tracks.length && quoteDetails
     ? { summary: mixRequestSummary(quoteDetails.mixRequest), review: quoteDetails.mixReview === true } : undefined;

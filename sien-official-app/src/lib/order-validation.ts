@@ -26,7 +26,7 @@ export function urlField(body: Record<string, unknown>, key: string) {
 }
 
 export function validateConsent(body: Record<string, unknown>) {
-  if (body.termsAccepted !== true) throw new ApiError(400, "留意事項とプライバシーポリシーへの同意が必要です。");
+  if (body.termsAccepted !== true) throw new ApiError(400, "AI技術の利用方針を含む留意事項とプライバシーポリシーへの同意が必要です。");
   if (body.termsVersion !== TERMS_VERSION) throw new ApiError(409, "規約が更新されています。ページを再読み込みして内容を確認してください。");
   return { termsVersion: TERMS_VERSION, consentedAt: new Date() };
 }

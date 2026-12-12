@@ -1,7 +1,7 @@
 import { pageMetadata } from "@/lib/page-metadata";
 import { Metadata } from "next";
 import { getPlans } from "@/lib/data/cms";
-import { REVISION_TERMS, DELIVERY_TERMS, CANCELLATION_TERMS, revisionSummary } from "@/lib/contract-terms";
+import { TERMS_VERSION, REVISION_TERMS, DELIVERY_TERMS, CANCELLATION_TERMS, revisionSummary } from "@/lib/contract-terms";
 
 export const metadata: Metadata = pageMetadata("/policy/guidelines", {title: "ご依頼に関する留意事項 | Sien-Official"});
 
@@ -10,11 +10,11 @@ export default async function GuidelinesPage() {
   return (
     <div className="container mx-auto py-20 px-4 mt-20 max-w-4xl">
       <h1 className="text-4xl font-bold mb-4 text-center text-slate-800">ご依頼に関する留意事項</h1>
-      <p className="text-center text-slate-500 mb-12">Terms of Service</p>
+      <p className="text-center text-slate-500 mb-12">Terms of Service · {TERMS_VERSION} 版</p>
 
-      <div className="bg-white p-8 md:p-12 rounded-3xl shadow-sm border border-slate-100 prose prose-slate max-w-none">
+      <div className="bg-white p-5 sm:p-8 md:p-12 rounded-3xl shadow-sm border border-slate-100 prose prose-slate max-w-none">
         <p className="lead text-slate-600 mb-10">
-          本留意事項は、しえんが提供する「MIX・マスタリング」「オリジナル楽曲制作」等の音響制作サービス（以下「本サービス」）に関しての契約条件を定めたものです。ご依頼の際は、下記内容にご同意いただいたものとみなします。
+          本留意事項は、しえんが提供する「MIX・マスタリング」「オリジナル楽曲制作」等の音響制作サービス（以下「本サービス」）に関しての契約条件を定めたものです。下記の内容と<a href="#ai-policy">AI技術の利用方針</a>をご確認・ご了承のうえ、ご依頼ください。
         </p>
 
         <div className="space-y-8">
@@ -123,8 +123,31 @@ export default async function GuidelinesPage() {
             <p className="text-slate-500 text-sm mt-2 ml-5">※納品後のデータ再送は可能な限り対応いたしますが、データの保管期限は保証いたしかねます。</p>
           </section>
 
+          <section id="ai-policy" className="scroll-mt-28">
+            <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">13. AI技術の利用について</h2>
+            <p>本サービスでは、制作品質の向上と作業の効率化のため、AI・機械学習技術を標準の制作工程で積極的に活用しています。</p>
+            <p><strong>AIの不使用や利用範囲の制限を条件とするご依頼はお受けできません。</strong>追加料金での個別対応も行っておりません。</p>
+
+            <h3>制作・編集での主な用途</h3>
+            <ul className="space-y-3">
+              <li><strong>音源の解析・補正</strong><br />ピッチ・タイミングの補正、ノイズ除去、音源の修復・音質改善、音源分離や特定成分の抽出を行います。</li>
+              <li><strong>MIX・マスタリング</strong><br />AI・機械学習を搭載したプラグインの使用や、プラグインのパラメーター設定・調整に活用します。</li>
+              <li><strong>制作支援・自動化</strong><br />CodexなどのAIエージェントが、MCPなどを通じて既存の音楽制作ソフト（DAW）や各種制作ソフトを操作します。トラック編集、エフェクト処理、ルーティングなどの制作工程や関連業務を自動化します。</li>
+            </ul>
+            <p>今後導入するAI技術や制作支援ツールにも、同じ方針を適用します。</p>
+
+            <h3>お預かりした音源・素材について</h3>
+            <p>通常の制作・編集支援と、生成AIによる素材生成やAIモデルの学習を区別しています。お預かりした歌唱音源や制作素材について、次のことは行いません。</p>
+            <ul className="space-y-2">
+              <li>Suno・Udioなどの楽曲生成AIや、ElevenLabsなどの音声生成AIへの入力</li>
+              <li>ボイスクローンの作成、AIによるお客様の歌声の模倣・生成や、その歌声を使った新たな歌唱音源の生成</li>
+              <li>AIモデルの学習を目的とした素材の提供・利用</li>
+            </ul>
+            <p>AIエージェントへの操作指示やDAWの設定変更と、音源データ自体を外部サービスに送信することは別の処理です。<strong>通常の制作工程への同意を、外部の生成AIへの音源送信やAI学習への同意として扱うことはありません。</strong></p>
+          </section>
+
           <section>
-            <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">13. 改定について</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">14. 改定について</h2>
             <ul className="list-disc pl-5 text-slate-600 space-y-2">
               <li>本留意事項は予告なく内容を変更する場合がございます。常に最新の内容をご確認ください。</li>
               <li>改定による損害・トラブルについては責任を負いかねますので、あらかじめご了承ください。</li>

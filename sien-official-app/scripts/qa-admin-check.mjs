@@ -73,7 +73,7 @@ try {
   assert.equal((await call('/api/admin/business/qa-corp-real', { method: 'DELETE' })).status, 409);
   assert.equal(JSON.stringify(await prisma.businessContact.findMany({ where: { id: { not: unlinked.id } }, orderBy: { id: 'asc' } })), before);
   console.log('PASS admin auth, validation, optimistic conflict, parallel retries, immutable cancellation, deletion protection and legacy links');
-  const businessBody = { idempotencyKey: crypto.randomUUID(), termsAccepted: true, termsVersion: '2026-10-11', companyName: '新規受付の統合検証用法人', contactName: 'QA担当', email: `${crypto.randomUUID()}@example.invalid`, inquiryType: '歌ってみたMIX・マスタリング', budget: '未定', deadline: '', message: '架空の新規法人受付。元データ・統合案件・通知予約が一度だけ作成されることを確認。' };
+  const businessBody = { idempotencyKey: crypto.randomUUID(), termsAccepted: true, termsVersion: '2026-12-12', companyName: '新規受付の統合検証用法人', contactName: 'QA担当', email: `${crypto.randomUUID()}@example.invalid`, inquiryType: '歌ってみたMIX・マスタリング', budget: '未定', deadline: '', message: '架空の新規法人受付。元データ・統合案件・通知予約が一度だけ作成されることを確認。' };
   const submit = () => call('/api/business-contact', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(businessBody) });
   const accepted = await submit(); assert.equal(accepted.status, 201);
   const receipt = await accepted.json();

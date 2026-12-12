@@ -1,5 +1,6 @@
 "use client";
 
+import { aiPolicyConsentStatus } from "@/lib/contract-terms";
 import type { OrderTrack, PaymentRecord } from "@prisma/client";
 import { ArrowLeft, ChevronDown, Copy, Edit2, FileText } from "lucide-react";
 import Link from "next/link";
@@ -375,15 +376,16 @@ export function OrderDetailEditor({ initialOrder, tracks, mixIntake, cutupDurati
               {discordId && <CopyValue label="Discord ID" value={discordId} />}
             </div></ContactRow>}
           </dl>
-          {(consent?.termsVersion || consent?.consentedAt) && <details className="group/consent border-t border-stone-200">
+          <details className="group/consent border-t border-stone-200">
             <summary className={"flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded text-[13px] font-semibold text-stone-700 hover:text-stone-950 sm:min-h-9 [&::-webkit-details-marker]:hidden " + focus}>
-              受付時の同意 <ChevronDown aria-hidden="true" className="size-4 text-stone-600 group-open/consent:rotate-180" />
+              <span>受付時の同意 · AI利用方針は{aiPolicyConsentStatus(consent)}</span> <ChevronDown aria-hidden="true" className="size-4 text-stone-600 group-open/consent:rotate-180" />
             </summary>
             <dl className="grid grid-cols-2 gap-2">
-              {consent.termsVersion && <Field name="規約版">{consent.termsVersion}</Field>}
-              {consent.consentedAt && <Field name="同意日時">{new Date(consent.consentedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</Field>}
+              {!consent?.termsVersion && !consent?.consentedAt && <div className="col-span-2 text-sm">規約版・同意日時の記録はありません。</div>}
+              {consent?.termsVersion && <Field name="規約版">{consent.termsVersion}</Field>}
+              {consent?.consentedAt && <Field name="同意日時">{new Date(consent.consentedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</Field>}
             </dl>
-          </details>}
+          </details>
         </section>
 
         <section className={card + " scroll-mt-4"} aria-labelledby="finance-heading">

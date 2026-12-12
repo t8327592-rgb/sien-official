@@ -43,7 +43,7 @@ try {
   results.push({ name: 'Browser business form persisted and visible in admin', passed: true, receipt: businessReceipt.receiptNumber });
   const before = await (await fetch(capturesUrl + '/captures')).json();
   await fetch(capturesUrl + '/fail-webhook', { method: 'POST' });
-  const body = { clientName: 'QA通知障害確認', clientEmail: `qa-failure-${randomUUID()}@example.invalid`, serviceType: 'MIX', planId: 'qa-mix', songTitle: 'QA', contactMethod: 'メール', paymentMethod: '銀行振込', vocalKey: '±0（原曲キー）', optionIds: [], termsAccepted: true, termsVersion: '2026-10-01', idempotencyKey: randomUUID() };
+  const body = { clientName: 'QA通知障害確認', clientEmail: `qa-failure-${randomUUID()}@example.invalid`, serviceType: 'MIX', planId: 'qa-mix', songTitle: 'QA', contactMethod: 'メール', paymentMethod: '銀行振込', vocalKey: '±0（原曲キー）', optionIds: [], termsAccepted: true, termsVersion: '2026-12-12', idempotencyKey: randomUUID() };
   const submitted = await call('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert.equal(submitted.status, 201); const accepted = await submitted.json();
   const receipt = await qa.submissionReceipt.findUniqueOrThrow({ where: { receiptNumber: accepted.receiptNumber } });

@@ -7,6 +7,7 @@ import { DraftNotice } from "@/components/order/DraftNotice";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AiPolicyNotice } from "@/components/shared/AiPolicyNotice";
 import { TERMS_VERSION } from "@/lib/contract-terms";
 
 export function ConsultationForm({ service = "MIX" }: { service?: string }) {
@@ -50,7 +51,8 @@ export function ConsultationForm({ service = "MIX" }: { service?: string }) {
       <div><label htmlFor="consult-email" className="mb-2 block font-bold">メールアドレス（必須）</label><input {...validation.field("consult-email")} id="consult-email" type="email" required maxLength={254} autoComplete="email" value={data.clientEmail} onChange={e => setData({ ...data, clientEmail: e.target.value })} className={inputClass} />{validation.message("consult-email")}<p className="mt-2 text-sm text-slate-600">相談への返信はメールでお送りします。</p></div>
       <div><label htmlFor="consult-service" className="mb-2 block font-bold">ご相談のサービス</label><select {...validation.field("consult-service")} id="consult-service" value={data.serviceType} onChange={e => setData({ ...data, serviceType: e.target.value })} className={inputClass}><option value="MIX">MIX・マスタリング</option><option value="ORIGINAL">オリジナル楽曲制作</option><option value="GUIDE">ボーカルガイド作成</option></select>{validation.message("consult-service")}</div>
       <div><label htmlFor="consult-message" className="mb-2 block font-bold">ご相談内容（必須）</label><textarea {...validation.field("consult-message")} id="consult-message" required maxLength={5000} rows={6} value={data.message} onChange={e => setData({ ...data, message: e.target.value })} className={inputClass} placeholder="料金・納期・制作内容など、ご不明な点をお知らせください。" />{validation.message("consult-message")}</div>
-      <div className="flex items-start gap-3"><input {...validation.field("consult-consent")} id="consult-consent" type="checkbox" required checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} className="mt-1 size-5 shrink-0" />{validation.message("consult-consent")}<label htmlFor="consult-consent"><Link href="/policy/guidelines" target="_blank" rel="noopener noreferrer" className="text-orange-800 underline">留意事項</Link>と<Link href="/policy/privacy" target="_blank" rel="noopener noreferrer" className="text-orange-800 underline">プライバシーポリシー</Link>を確認し、同意する（必須）</label></div>
+      <AiPolicyNotice />
+      <div className="flex items-start gap-3"><input {...validation.field("consult-consent")} id="consult-consent" type="checkbox" required checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} className="mt-1 size-5 shrink-0" />{validation.message("consult-consent")}<label htmlFor="consult-consent"><Link href="/policy/guidelines" target="_blank" rel="noopener noreferrer" className="text-orange-800 underline">留意事項（AI技術の利用方針を含む）</Link>と<Link href="/policy/privacy" target="_blank" rel="noopener noreferrer" className="text-orange-800 underline">プライバシーポリシー</Link>を確認し、同意する（必須）</label></div>
       <button type="submit" disabled={pending || retrySeconds > 0} className="w-full rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-4 font-bold text-white shadow-lg shadow-orange-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">{pending ? "送信中…" : "無料相談を送信する"}</button>
     </form>
   </section>;
