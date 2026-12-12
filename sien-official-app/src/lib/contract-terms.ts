@@ -1,10 +1,10 @@
-export const TERMS_VERSION = "2026-12-12";
+export const TERMS_VERSION = "2026-12-12.2";
 
-// Keep previous versions here when revising the terms without removing the AI policy.
-const AI_POLICY_VERSIONS = new Set(["2026-12-12"]);
+const AI_POLICY_VERSIONS = new Set(["2026-12-12.2"]);
 export function aiPolicyConsentStatus(consent: { termsVersion: string | null; consentedAt: Date | string | null } | null) {
   if (!consent?.termsVersion || !consent.consentedAt) return "同意記録なし";
   if (consent.termsVersion === "2026-10-11") return "制定前の規約";
+  if (consent.termsVersion === "2026-12-12") return "第13条のみ同意済み（第14条追加前）";
   return AI_POLICY_VERSIONS.has(consent.termsVersion) ? "同意済み" : "同意未確認";
 }
 

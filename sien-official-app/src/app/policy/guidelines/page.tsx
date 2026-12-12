@@ -1,4 +1,5 @@
 import { pageMetadata } from "@/lib/page-metadata";
+import { CircleCheck, CircleX } from "lucide-react";
 import { Metadata } from "next";
 import { getPlans } from "@/lib/data/cms";
 import { TERMS_VERSION, REVISION_TERMS, DELIVERY_TERMS, CANCELLATION_TERMS, revisionSummary } from "@/lib/contract-terms";
@@ -14,8 +15,13 @@ export default async function GuidelinesPage() {
 
       <div className="bg-white p-5 sm:p-8 md:p-12 rounded-3xl shadow-sm border border-slate-100 prose prose-slate max-w-none">
         <p className="lead text-slate-600 mb-10">
-          本留意事項は、しえんが提供する「MIX・マスタリング」「オリジナル楽曲制作」等の音響制作サービス（以下「本サービス」）に関しての契約条件を定めたものです。下記の内容と<a href="#ai-policy">AI技術の利用方針</a>をご確認・ご了承のうえ、ご依頼ください。
+          本留意事項は、しえんが提供する「MIX・マスタリング」「オリジナル楽曲制作」等の音響制作サービス（以下「本サービス」）に関しての契約条件を定めたものです。下記の内容をご確認・ご了承のうえ、ご依頼ください。
         </p>
+
+        <nav aria-label="AI技術の利用方針" className="not-prose mb-8 flex flex-col items-start gap-2 text-sm font-semibold leading-6 text-orange-800">
+          <a className="underline underline-offset-4" href="#ai-policy">第13条　当方が制作時にAIを利用する場合</a>
+          <a className="underline underline-offset-4" href="#original-song-ai">第14条　当方のオリジナル楽曲を利用する方へ</a>
+        </nav>
 
         <div className="space-y-8">
           <section>
@@ -83,7 +89,7 @@ export default async function GuidelinesPage() {
             </div>
           </section>
 
-          <section>
+          <section id="usage-rights" className="scroll-mt-28">
             <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">8. 使用許諾・権利について</h2>
             <ul className="list-disc pl-5 text-slate-600 space-y-2">
               <li>MIX音源は編集・再現物であり、著作権には該当しない場合もございますが、無断での再販売・再配布・譲渡などはご遠慮ください。</li>
@@ -92,7 +98,7 @@ export default async function GuidelinesPage() {
             <p className="text-slate-500 text-sm mt-2 ml-5">※YouTube・SNS投稿、歌ってみたなどの非営利公開は商用利用には含まれません。</p>
           </section>
 
-          <section>
+          <section id="delivery-usage" className="scroll-mt-28">
             <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">9. 納品後の使用範囲について</h2>
             <ul className="list-disc pl-5 text-slate-600 space-y-2">
               <li>オリジナル楽曲制作物を二次利用（別動画・商用アプリへの使用など）される場合は、事前にご相談ください。</li>
@@ -146,8 +152,44 @@ export default async function GuidelinesPage() {
             <p>AIエージェントへの操作指示やDAWの設定変更と、音源データ自体を外部サービスに送信することは別の処理です。<strong>通常の制作工程への同意を、外部の生成AIへの音源送信やAI学習への同意として扱うことはありません。</strong></p>
           </section>
 
+          <section id="original-song-ai" className="scroll-mt-28">
+            <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2 text-pretty">14. オリジナル楽曲に対するAI技術の利用について</h2>
+            <p>当方が制作したオリジナル楽曲を利用する方は、通常の楽曲使用許諾の範囲内で、制作や編集、作業の効率化にAIを活用できます。</p>
+            <p>商用利用に必要な別途契約や二次利用の事前相談など、<a href="#usage-rights">第8条（使用許諾・権利）</a>と<a href="#delivery-usage">第9条（納品後の使用範囲）</a>の条件は、AIを利用する場合も変わりません。</p>
+
+            <div className="not-prose grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 sm:p-5">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-emerald-900">
+                  <CircleCheck aria-hidden="true" className="size-5" />許可する利用
+                </h3>
+                <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-slate-700 marker:text-emerald-700">
+                  <li>AIによる楽曲解析・音源分離・音質改善</li>
+                  <li>AIを活用したMIX・マスタリング</li>
+                  <li>AIによるDAWの操作・制作工程の自動化</li>
+                  <li>Synthesizer VなどのAI歌唱ソフトの利用</li>
+                  <li>生成AIを活用したイラスト・MV・映像制作</li>
+                  <li>AIを活用した動画編集やその他の制作支援</li>
+                </ul>
+              </div>
+              <div className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4 sm:p-5">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-orange-900">
+                  <CircleX aria-hidden="true" className="size-5" />禁止する利用
+                </h3>
+                <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-slate-700 marker:text-orange-700">
+                  <li>Suno・Udioなどの楽曲生成AIに当方の楽曲・音源を入力すること</li>
+                  <li>当方の楽曲・音源を基に、生成AIで楽曲を生成すること</li>
+                  <li>AIモデルの学習を目的として当方の楽曲・音源を提供・利用すること</li>
+                  <li>当方の楽曲を基に生成した作品を、ご自身のオリジナル楽曲として扱うこと</li>
+                </ul>
+                <p className="mt-4 border-t border-orange-200 pt-3 font-bold leading-7 text-orange-900">個人利用・商用利用を問わず、非公開の場合も禁止します。</p>
+              </div>
+            </div>
+
+            <p>AI技術の利用そのものを禁止するものではありません。利用目的と、創作物の権利を尊重しているかどうかを基準に判断します。</p>
+          </section>
+
           <section>
-            <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">14. 改定について</h2>
+            <h2 className="text-xl font-bold text-slate-800 mb-4 border-b pb-2">15. 改定について</h2>
             <ul className="list-disc pl-5 text-slate-600 space-y-2">
               <li>本留意事項は予告なく内容を変更する場合がございます。常に最新の内容をご確認ください。</li>
               <li>改定による損害・トラブルについては責任を負いかねますので、あらかじめご了承ください。</li>

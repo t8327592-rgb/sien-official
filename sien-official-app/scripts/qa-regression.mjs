@@ -8,7 +8,7 @@ import path from 'node:path';
 const base = 'http://127.0.0.1:3002';
 const prisma = new PrismaClient({ datasources: { db: { url: 'postgresql://qa:qa@127.0.0.1:55432/qa?sslmode=disable&connection_limit=1&statement_cache_size=0&pgbouncer=true' } } });
 const results = [];
-const orderBody = extra => ({ clientName: 'QA回帰確認', clientEmail: `qa-${randomUUID()}@example.invalid`, serviceType: 'MIX', planId: 'qa-mix', songTitle: 'QAテスト', contactMethod: 'メール', paymentMethod: '銀行振込', vocalKey: '±0（原曲キー）', optionIds: [], termsAccepted: true, termsVersion: '2026-12-12', idempotencyKey: randomUUID(), ...extra });
+const orderBody = extra => ({ clientName: 'QA回帰確認', clientEmail: `qa-${randomUUID()}@example.invalid`, serviceType: 'MIX', planId: 'qa-mix', songTitle: 'QAテスト', contactMethod: 'メール', paymentMethod: '銀行振込', vocalKey: '±0（原曲キー）', optionIds: [], termsAccepted: true, termsVersion: '2026-12-12.2', idempotencyKey: randomUUID(), ...extra });
 async function post(url, body) {
   const response = await fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
   return { status: response.status, body: await response.json() };
@@ -20,7 +20,7 @@ async function accepted(name, body, expectedPrice, optionPrice = 0) {
   const order = await prisma.order.findUnique({ where: { id: receipt.entityId } });
   assert.equal(order.price, expectedPrice); assert.equal(order.optionPrice, optionPrice);
   assert.equal(receipt.quote.price, expectedPrice); assert.equal(Object.hasOwn(response.body, 'receiptNumber'), false);
-  assert.equal(receipt.termsVersion, '2026-12-12'); assert.ok(receipt.consentedAt);
+  assert.equal(receipt.termsVersion, '2026-12-12.2'); assert.ok(receipt.consentedAt);
   assert.equal(await prisma.notificationJob.count({ where: { entityId: order.id } }), 2);
   results.push({ name, passed: true, entityId: receipt.entityId, price: order.price, basePrice: order.basePrice, optionPrice: order.optionPrice });
   return response;
@@ -47,7 +47,7 @@ try {
     assert.equal(response.status, 400, JSON.stringify(response)); assert.equal(await prisma.order.count({ where: { clientEmail: body.clientEmail } }), 0);
   }
   results.push({ name: 'Five invalid submissions rejected before saving', passed: true });
-  const business = { companyName: 'QA法人', contactName: 'QA担当', email: `qa-${randomUUID()}@example.invalid`, inquiryType: 'お見積りのご依頼', message: 'QAお問い合わせ', termsAccepted: true, termsVersion: '2026-12-12', idempotencyKey: randomUUID() };
+  const business = { companyName: 'QA法人', contactName: 'QA担当', email: `qa-${randomUUID()}@example.invalid`, inquiryType: 'お見積りのご依頼', message: 'QAお問い合わせ', termsAccepted: true, termsVersion: '2026-12-12.2', idempotencyKey: randomUUID() };
   const contact = await post('/api/business-contact', business); assert.equal(contact.status, 201);
   const contactReceipt = await prisma.submissionReceipt.findUnique({ where: { entityType_entityId: { entityType: 'BUSINESS', entityId: contact.body.contactId } } });
   assert.equal(contactReceipt.entityType, 'BUSINESS'); assert.equal(await prisma.businessContact.count({ where: { email: business.email } }), 1);

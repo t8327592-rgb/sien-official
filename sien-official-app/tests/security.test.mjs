@@ -829,12 +829,13 @@ test('AI policy consent requires a recorded date and a covered terms version', (
   const { TERMS_VERSION, aiPolicyConsentStatus } = loader()('src/lib/contract-terms.ts');
   const consentedAt = new Date();
   assert.equal(aiPolicyConsentStatus({ termsVersion: TERMS_VERSION, consentedAt }), '同意済み');
+  assert.equal(aiPolicyConsentStatus({ termsVersion: '2026-12-12', consentedAt }), '第13条のみ同意済み（第14条追加前）');
   assert.equal(aiPolicyConsentStatus({ termsVersion: '2026-10-11', consentedAt }), '制定前の規約');
   for (const record of [null, { termsVersion: null, consentedAt }, { termsVersion: TERMS_VERSION, consentedAt: null }, { termsVersion: 'unknown', consentedAt }]) {
     assert.notEqual(aiPolicyConsentStatus(record), '同意済み');
   }
 });
-const validOrder = { termsAccepted: true, termsVersion: '2026-12-12', contactMethod: 'メール', paymentMethod: '銀行振込', songTitle: 'QA', vocalKey: '±0（原曲キー）', idempotencyKey: 'qa-order-key-12345678', clientName: 'Test', clientEmail: 'test@example.com', serviceType: 'MIX', planId: 'plan-1', optionIds: [] };
+const validOrder = { termsAccepted: true, termsVersion: '2026-12-12.2', contactMethod: 'メール', paymentMethod: '銀行振込', songTitle: 'QA', vocalKey: '±0（原曲キー）', idempotencyKey: 'qa-order-key-12345678', clientName: 'Test', clientEmail: 'test@example.com', serviceType: 'MIX', planId: 'plan-1', optionIds: [] };
 const plan = { id: 'plan-1', name: 'スタンダードプラン', category: 'MIX', price: 10000, period: '7日', revisions: '5回' };
 test('plan selection preserves the chosen service and handles obsolete IDs and zero prices', () => {
   const { resolveOrderSelection } = loader()('src/lib/order-selection.ts');
@@ -1093,7 +1094,7 @@ test('corporate contact limits run before database saves and email sends', async
   const load = loader({ '@/lib/prisma': { prisma: { submissionReceipt: { findUnique: async () => null }, businessContact: { create() { calls++; } } } },
     '@/lib/rate-limit': { consumeRateLimit: async () => { throw new (load('src/lib/api-input.ts').ApiError)(429, 'limit'); } },
   });
-  const response = await load('src/app/api/business-contact/route.ts').POST(request({ idempotencyKey: 'qa-business-key-12345678', termsAccepted: true, termsVersion: '2026-12-12', companyName: 'Test', contactName: 'Test', email: 'test@example.com', inquiryType: '歌ってみたMIX・マスタリング', message: 'Test' }));
+  const response = await load('src/app/api/business-contact/route.ts').POST(request({ idempotencyKey: 'qa-business-key-12345678', termsAccepted: true, termsVersion: '2026-12-12.2', companyName: 'Test', contactName: 'Test', email: 'test@example.com', inquiryType: '歌ってみたMIX・マスタリング', message: 'Test' }));
   assert.equal(response.status, 429); assert.equal(calls, 0);
 });
 
@@ -1106,7 +1107,7 @@ test('corporate acceptance atomically queues notifications instead of sending be
   const jobs = [];
   const db = { $queryRaw: async () => [{ locked: 1 }], submissionReceipt: { findUnique: async () => null, create: async ({ data }) => ({ id: 'receipt-1', ...data }) }, businessContact: { create: async ({ data }) => ({ id: 'contact-1', ...data }) }, order: { create: async ({ data }) => { assert.equal(data.businessContactId, 'contact-1'); assert.equal(data.customerType, 'BUSINESS'); assert.equal(data.isTest, false); } }, notificationJob: { createMany: async ({ data }) => { jobs.push(...data); } }, $transaction: async fn => fn(db) };
   const load = loader({ '@/lib/prisma': { prisma: db }, '@/lib/rate-limit': { consumeRateLimit: async () => {} } });
-  const response = await load('src/app/api/business-contact/route.ts').POST(request({ idempotencyKey: 'qa-business-key-12345678', termsAccepted: true, termsVersion: '2026-12-12', companyName: 'Test', contactName: 'Test', email: 'test@example.com', inquiryType: '歌ってみたMIX・マスタリング', message: 'Test' }));
+  const response = await load('src/app/api/business-contact/route.ts').POST(request({ idempotencyKey: 'qa-business-key-12345678', termsAccepted: true, termsVersion: '2026-12-12.2', companyName: 'Test', contactName: 'Test', email: 'test@example.com', inquiryType: '歌ってみたMIX・マスタリング', message: 'Test' }));
   assert.equal(response.status, 201);
   assert.ok(jobs.some(j => j.kind === 'BUSINESS_ADMIN_EMAIL' && j.entityId === 'contact-1'));
   assert.ok(jobs.every(j => !j.kind.endsWith('_RECEIPT_EMAIL')));

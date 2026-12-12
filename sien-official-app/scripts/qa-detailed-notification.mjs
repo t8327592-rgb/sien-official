@@ -61,7 +61,7 @@ try {
   const orders = await qa.order.findMany({ where: { clientName: 'QA動作確認・対応不要 20261011', clientEmail: 'qa-notification-20261011@example.invalid' } });
   assert.equal(orders.length, 1); const order = orders[0];
   const submission = await qa.submissionReceipt.findUniqueOrThrow({ where: { entityType_entityId: { entityType: 'ORDER', entityId: order.id } } });
-  assert.equal(submission.receiptNumber, null); assert.equal(submission.quote.price, 13000); assert.equal(submission.termsVersion, '2026-12-12');
+  assert.equal(submission.receiptNumber, null); assert.equal(submission.quote.price, 13000); assert.equal(submission.termsVersion, '2026-12-12.2');
   const jobs = await qa.notificationJob.findMany({ where: { entityId: order.id } });
   assert.equal(jobs.length, 2); assert.ok(jobs.every(job => !job.kind.endsWith('_RECEIPT_EMAIL')));
   const captures = await (await nativeFetch('http://127.0.0.1:55433/captures')).json();
