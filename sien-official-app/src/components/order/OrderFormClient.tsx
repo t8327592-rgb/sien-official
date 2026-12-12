@@ -11,7 +11,6 @@ import { FormSubmissionError, submitForm } from "@/lib/form-submission";
 import { useRetryCountdown } from "@/lib/retry-countdown";
 import { useFormDraft } from "@/lib/form-draft";
 import { DraftNotice } from "@/components/order/DraftNotice";
-import { AiPolicyNotice } from "@/components/shared/AiPolicyNotice";
 import { TERMS_VERSION } from "@/lib/contract-terms";
 
 import { useState, useEffect, useRef } from "react";
@@ -699,13 +698,12 @@ export default function OrderFormClient({ initialPlans, initialOptions = [], sit
               )}
             </div>
 
-            <div className="w-full flex flex-col items-center relative z-10 border-t border-orange-200/50 pt-8">
-              <AiPolicyNotice />
-              <label htmlFor="orderformclient-field-24" className="flex items-center justify-center gap-3 cursor-pointer mb-6 text-slate-700 hover:text-slate-900 transition-colors group">
+            <div className="w-full flex flex-col items-center relative z-10 border-t border-orange-200/50 pt-5 sm:pt-6">
+              <label htmlFor="orderformclient-field-24" className="flex items-center justify-center gap-3 cursor-pointer mb-4 sm:mb-5 text-slate-700 hover:text-slate-900 transition-colors group">
                 <input {...validation.field("orderformclient-field-24")} id="orderformclient-field-24" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} required type="checkbox" className="shrink-0 w-5 h-5 text-orange-700 rounded border-slate-300 focus:ring-orange-500 focus:ring-offset-white bg-white" />{validation.message("orderformclient-field-24")}
                 <span className="font-bold text-sm md:text-base">
                   <a href="/policy/guidelines" target="_blank" rel="noopener noreferrer" className="text-orange-700 hover:text-orange-700 underline underline-offset-4 decoration-orange-500/50 transition-colors mx-1">
-                    ご依頼に関する留意事項（AI技術の利用方針を含む）
+                    ご依頼に関する留意事項
                   </a>
                   ・<a href="/policy/privacy" target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">プライバシーポリシー</a>
                   {sale && <>・<a href={`${autumnSale.path}#sale-terms`} target="_blank" rel="noopener noreferrer" className="text-orange-700 underline">セール注意事項</a></>}
